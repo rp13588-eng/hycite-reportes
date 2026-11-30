@@ -105,11 +105,11 @@ def render(A):
     # ---------- HTML ----------
     E = html.escape
 
-    def kpi(lbl, a, b, sub=""):
+    def kpi(lbl, a, b, sub="", hero=False):
         p = pct(a, b)
         l = luz(p)
-        return (f'<div class="kpi {l}"><div class="kl">{E(lbl)}</div><div class="kv">{usd(a)}</div>'
-                f'<div class="kd">{"▲" if l == "verde" else "▼" if l in ("ambar", "rojo") else "●"} {fp(p)} '
+        return (f'<div class="kpi {l}{" hero" if hero else ""}"><div class="kl">{E(lbl)}</div><div class="kv">{usd(a)}</div>'
+                f'<div class="kd"><span class="chip">{"▲" if l == "verde" else "▼" if l in ("ambar", "rojo") else "●"} {fp(p)}</span> '
                 f'<span>vs {usd(b)} año pasado</span></div>{f"<div class=ks>{E(sub)}</div>" if sub else ""}</div>')
 
     def lista(xs, up):
@@ -117,88 +117,106 @@ def render(A):
             return '<li class="vac">Ninguno</li>'
         return "".join(f'<li><b>{E(x["k"])}</b><span class="{"up" if up else "down"}">{usd(x["dv"])} · {fp(x["p"])}</span></li>' for x in xs)
 
+    def vchip(p):
+        return f'<span class="vc {("up" if (p or 0) >= 0 else "down")}">{fp(p)}</span>'
+
     trs = "".join(
         f'<tr><td><span class="dot {luz(x["p"])}"></span><b>{E(x["k"])}</b> <span class="tag">{E(x["nv"])}</span></td>'
-        f'<td class="n">{usd(x["act"])}</td><td class="n mut">{usd(x["ant"])}</td><td class="n {("up" if (x["p"] or 0) >= 0 else "down")}">{fp(x["p"])}</td>'
-        f'<td class="n">{x["a"]}/{x["n"]}</td><td class="n">{usd(x["yact"])}</td><td class="n {("up" if (x["yp"] or 0) >= 0 else "down")}">{fp(x["yp"])}</td></tr>'
+        f'<td class="n key">{usd(x["act"])}</td><td class="n mut">{usd(x["ant"])}</td><td class="n">{vchip(x["p"])}</td>'
+        f'<td class="n">{x["a"]}/{x["n"]}</td><td class="n key">{usd(x["yact"])}</td><td class="n">{vchip(x["yp"])}</td></tr>'
         for x in filas_sub)
-    tot_tr = (f'<tr class="tot"><td>Total territorio 13588</td><td class="n">{usd(k["MTD"]["mp"])}</td><td class="n">{usd(k["MTD"]["pmp"])}</td>'
-              f'<td class="n">{fp(pct(k["MTD"]["mp"], k["MTD"]["pmp"]))}</td><td></td><td class="n">{usd(k["YTD"]["mp"])}</td>'
-              f'<td class="n">{fp(pct(k["YTD"]["mp"], k["YTD"]["pmp"]))}</td></tr>')
+    tot_tr = (f'<tr class="tot"><td>Total territorio 13588</td><td class="n key">{usd(k["MTD"]["mp"])}</td><td class="n">{usd(k["MTD"]["pmp"])}</td>'
+              f'<td class="n">{vchip(pct(k["MTD"]["mp"], k["MTD"]["pmp"]))}</td><td></td><td class="n key">{usd(k["YTD"]["mp"])}</td>'
+              f'<td class="n">{vchip(pct(k["YTD"]["mp"], k["YTD"]["pmp"]))}</td></tr>')
 
-    bon_tr = "".join(f'<tr><td>{MES[b["periodo"] % 100 - 1].capitalize()} {b["periodo"] // 100}</td><td class="n">{mxn(b["total"])}</td>'
+    bon_tr = "".join(f'<tr><td>{MES[b["periodo"] % 100 - 1].capitalize()} {b["periodo"] // 100}</td><td class="n key">{mxn(b["total"])}</td>'
                      f'<td class="n mut">{usd(b["total_usd"])} USD</td></tr>' for b in bonos[:6])
     fon_tr = "".join(f'<tr><td>{MES[f["periodo"] % 100 - 1].capitalize()} {f["periodo"] // 100}</td><td class="n">{mxn(f["cargos"])}</td>'
-                     f'<td class="n">{mxn(f["pagos"])}</td><td class="n"><b>{mxn(f["saldo"])}</b></td></tr>' for f in fondo[:6])
+                     f'<td class="n{" down" if f["pagos"] < 0 else ""}">{mxn(f["pagos"])}</td><td class="n key"><b>{mxn(f["saldo"])}</b></td></tr>' for f in fondo[:6])
     av = "".join(f"<li>{E(a)}</li>" for a in avisos)
+    lp = os.path.join(ROOT, "scripts", "logo_chasep.b64")  # logo CHASEP (PNG en base64)
+    logo = f'<img src="data:image/png;base64,{open(lp).read().strip()}" alt="CHASEP">' if os.path.exists(lp) else ""
 
     doc = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 @page{{size:letter;margin:0}}
-:root{{--navy:#064180;--blue:#006BB5;--tint:#EEF4FB;--ink:#16202C;--ink2:#5B6675;--line:#E2E7EE;--line2:#F0F3F7;
---verde:#1E7D45;--verdebg:#E7F4EC;--ambar:#8A6100;--ambarbg:#FFF4D6;--rojo:#B3261E;--rojobg:#FCE9E7}}
+:root{{--bg:#E9EDF3;--panel:#fff;--band:#0E2350;--brand:#1E5EFF;--y25:#C3CBD8;--bad:#E2552F;--badbg:#FDEBE5;--goodbg:#E6EDFF;
+--ink:#0F1B33;--ink2:#5B6880;--line:#D9DFE8;--chip:#E9EDF3;--verde:#1E9E6A;--verdebg:#E4F4EC;--amb:#E8A317;--ambar:#9A6A00;--ambarbg:#FDF3DC;
+--num:'Outfit',system-ui,sans-serif;--font:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif}}
 *{{box-sizing:border-box}}
-body{{margin:0;font:13.5px/1.4 'Archivo',system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-.pg{{width:8.5in;height:11in;padding:.45in .5in .4in;position:relative;page-break-after:always;overflow:hidden}}
+body{{margin:0;font:12.5px/1.4 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased}}
+.pg{{width:8.5in;height:11in;padding:.38in .42in .5in;position:relative;page-break-after:always;overflow:hidden;background:var(--bg)}}
 .pg:last-child{{page-break-after:auto}}
-header{{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--navy);padding-bottom:8px;margin-bottom:14px}}
-.mark{{color:var(--navy);font-stretch:72%;font-weight:800;font-size:30px;line-height:1}}
-.mark small{{display:block;font-stretch:100%;font-weight:500;font-size:11px;color:var(--ink2);margin-top:5px;font-size:13px}}
-.cut{{text-align:right;font-size:12px;color:var(--ink2)}} .cut b{{display:block;font-size:19px;color:var(--ink)}}
-h2{{font-size:15px;margin:16px 0 7px;color:var(--navy);text-transform:uppercase;letter-spacing:.6px}}
-h2 small{{text-transform:none;letter-spacing:0;color:var(--ink2);font-weight:500;font-size:12px;margin-left:6px}}
-.grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}}
-.kpi{{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:9px 11px}}
-.kpi.verde{{border-left-color:var(--verde)}} .kpi.ambar{{border-left-color:#E0A800}} .kpi.rojo{{border-left-color:var(--rojo)}}
-.kl{{font-size:12.5px;color:var(--ink2);font-weight:600}} .kv{{font-size:28px;font-weight:800;margin:2px 0}}
-.kd{{font-weight:700;font-size:13.5px}} .kd span{{font-weight:400;color:var(--ink2)}} .ks{{font-size:12px;color:var(--ink2);margin-top:2px}}
-.verde .kd{{color:var(--verde)}} .ambar .kd{{color:var(--ambar)}} .rojo .kd{{color:var(--rojo)}}
+header{{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}}
+.brand{{display:flex;gap:12px;align-items:center}} .brand img{{width:40px;height:auto}}
+.mark{{font:600 24px/1.05 var(--num);color:var(--ink);letter-spacing:-.01em}}
+.mark small{{display:block;font:500 11.5px var(--font);color:var(--ink2);margin-top:4px}}
+.cut{{text-align:right;font-size:11px;color:var(--ink2);background:var(--panel);border-radius:16px;padding:8px 14px}} .cut b{{display:block;font:600 15px var(--num);color:var(--ink)}}
+.panel{{background:var(--panel);border-radius:22px;padding:14px 16px}}
+h2{{font-size:14.5px;font-weight:700;margin:12px 0 8px;color:var(--ink);letter-spacing:-.01em}}
+h2 small{{color:var(--ink2);font-weight:500;font-size:11.5px;margin-left:6px}}
+.panel h2{{margin-top:0}}
+.grid{{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:10px}}
+.kpi{{background:var(--panel);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}}
+.kl{{font-size:11.5px;color:var(--ink2);font-weight:600}} .kv{{font:500 27px/1.1 var(--num);color:var(--brand);white-space:nowrap;margin:2px 0}}
+.kd{{font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
+.chip{{font:600 11.5px var(--num);padding:2px 8px;border-radius:999px;white-space:nowrap}}
+.kpi.verde .chip{{color:var(--verde);background:var(--verdebg)}} .kpi.ambar .chip{{color:var(--ambar);background:var(--ambarbg)}} .kpi.rojo .chip{{color:var(--bad);background:var(--badbg)}} .kpi.nuevo .chip{{color:var(--brand);background:var(--goodbg)}}
+.ks{{font-size:11px;color:var(--ink2);margin-top:2px}}
+.kpi.hero{{background:var(--band);color:#F2F5FB;padding:16px 20px}}
+.kpi.hero .kl{{color:#A9BCE6}} .kpi.hero .kv{{font-weight:300;font-size:44px;color:#8FB2FF}}
+.kpi.hero .kd,.kpi.hero .ks{{color:#C8D4EE}} .kpi.hero .chip{{background:rgba(255,255,255,.12)!important}}
+.kpi.hero.verde .chip{{color:#7FD8B0}} .kpi.hero.ambar .chip{{color:#F5C45E}} .kpi.hero.rojo .chip{{color:#FFB39C}} .kpi.hero.nuevo .chip{{color:#8FB2FF}}
 .two{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
-.box{{border:1px solid var(--line);border-radius:8px;padding:9px 12px}}
-.box h3{{margin:0 0 6px;font-size:14px}} .box.up h3{{color:var(--verde)}} .box.dn h3{{color:var(--rojo)}}
-ul.rk{{list-style:none;margin:0;padding:0}} ul.rk li{{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line2)}}
+.box h3{{margin:0 0 6px;font-size:12.5px;font-weight:700}} .box.up h3{{color:var(--brand)}} .box.dn h3{{color:var(--bad)}}
+ul.rk{{list-style:none;margin:0;padding:0}} ul.rk li{{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}}
+ul.rk li span{{font:500 12px var(--num);white-space:nowrap}}
 ul.rk li:last-child{{border-bottom:0}} .vac{{color:var(--ink2)}}
-.up{{color:var(--verde)}} .down{{color:var(--rojo)}} .mut{{color:var(--ink2)}}
-table{{width:100%;border-collapse:collapse;font-size:13px}}
-th{{text-align:left;font-weight:600;color:var(--ink2);border-bottom:1.5px solid var(--line);padding:5px 6px;font-size:11.5px}}
-td{{padding:5px 6px;border-bottom:1px solid var(--line2)}} .n{{text-align:right;white-space:nowrap}} th.n{{text-align:right}}
-tr.tot td{{font-weight:800;border-top:1.5px solid var(--ink);border-bottom:0;background:var(--tint)}}
-.dot{{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}}
-.dot.verde{{background:var(--verde)}} .dot.ambar{{background:#E0A800}} .dot.rojo{{background:var(--rojo)}} .dot.nuevo{{background:#9AA5B4}}
-.tag{{font-size:10px;color:var(--ink2);font-weight:600}}
-.money{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
-.big{{display:flex;gap:16px;margin-bottom:6px}} .big div{{flex:1;background:var(--tint);border-radius:7px;padding:7px 10px}}
-.big span{{display:block;font-size:12px;color:var(--ink2);font-weight:600}} .big b{{font-size:21px}}
-.aviso{{background:var(--ambarbg);border-radius:8px;padding:10px 14px;margin-top:14px;font-size:12.5px}} .aviso b{{color:var(--ambar)}}
+.up{{color:var(--brand)}} .down{{color:var(--bad)}} .mut{{color:var(--ink2)}}
+table{{width:100%;border-collapse:collapse;font-size:12px}}
+th{{text-align:left;font-weight:700;color:var(--ink2);border-bottom:2px solid var(--ink);padding:6px 6px;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase}}
+td{{padding:5px 6px;border-bottom:1px solid var(--line)}} .n{{text-align:right;white-space:nowrap;font-family:var(--num)}} th.n{{text-align:right;font-family:var(--font)}}
+td.key{{color:var(--brand);font-weight:500}}
+td:first-child{{white-space:nowrap}}
+.vc{{display:inline-block;font:600 11px var(--num);padding:1px 7px;border-radius:999px}} .vc.up{{background:var(--goodbg)}} .vc.down{{background:var(--badbg)}}
+tr.tot td{{font-weight:700;border-top:2px solid var(--line);border-bottom:0}}
+.dot{{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}}
+.dot.verde{{background:var(--verde)}} .dot.ambar{{background:var(--amb)}} .dot.rojo{{background:var(--bad)}} .dot.nuevo{{background:var(--brand)}}
+.tag{{font-size:9px;color:var(--ink2);font-weight:700;background:var(--chip);border-radius:999px;padding:1px 6px;letter-spacing:.03em}}
+.money{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+.big{{display:flex;gap:8px;margin-bottom:10px}} .big div{{flex:1;background:var(--chip);border-radius:16px;padding:10px 12px}}
+.big div:first-child{{background:var(--band)}} .big div:first-child span{{color:#A9BCE6}} .big div:first-child b{{color:#8FB2FF;font-weight:300}}
+.big span{{display:block;font-size:11px;color:var(--ink2);font-weight:600}} .big b{{font:500 20px/1.2 var(--num);color:var(--brand);white-space:nowrap}}
+.aviso{{background:var(--badbg);border-radius:18px;padding:11px 16px;margin-top:12px;font-size:11.5px}} .aviso b{{color:var(--bad)}}
 .aviso ul{{margin:4px 0 0;padding-left:16px}}
-footer{{position:absolute;left:.5in;right:.5in;bottom:.3in;display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink2);border-top:1px solid var(--line);padding-top:5px}}
-.ley{{font-size:11px;color:var(--ink2);margin-top:5px}}
+footer{{position:absolute;left:.42in;right:.42in;bottom:.25in;display:flex;justify-content:space-between;font-size:9.5px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}}
+.ley{{font-size:10px;color:var(--ink2);margin-top:8px}}
 </style></head><body>
 <section class="pg">
-<header><div class="mark">REPORTE HYCITE · CHASEP<small>Territorio 13588 · Alejandro Sepúlveda</small></div>
+<header><div class="brand">{logo}<div class="mark">REPORTE HYCITE · CHASEP<small>Territorio 13588 · Alejandro Sepúlveda</small></div></div>
 <div class="cut"><b>{E(titulo)}</b>Compras y ventas en USD · bonos y fondo en MXN</div></header>
 <h2>Compras<small>mercancía + premiums, propias de cada distribuidor</small></h2>
-<div class="grid">{kpi("Mes · " + mes_txt, k["MTD"]["mp"], k["MTD"]["pmp"], f"Solo mercancía: {usd(k['MTD']['m'])} ({fp(pct(k['MTD']['m'], k['MTD']['pm']))})")}
+<div class="grid">{kpi("Mes · " + mes_txt, k["MTD"]["mp"], k["MTD"]["pmp"], f"Solo mercancía: {usd(k['MTD']['m'])} ({fp(pct(k['MTD']['m'], k['MTD']['pm']))})", hero=True)}
 {kpi(f"Año · ene–{MES[m-1][:3]} {y}", k["YTD"]["mp"], k["YTD"]["pmp"], f"Solo mercancía: {usd(k['YTD']['m'])} ({fp(pct(k['YTD']['m'], k['YTD']['pm']))})")}
 {kpi("Ventas del mes", k["MTD"]["v"], k["MTD"]["pv"], f"Año: {usd(k['YTD']['v'])} ({fp(pct(k['YTD']['v'], k['YTD']['pv']))})")}</div>
 <h2>Subterritorios<small>compras del mes vs mismo mes del año pasado</small></h2>
-<div class="two"><div class="box up"><h3>▲ Top 5 que crecen</h3><ul class="rk">{lista(suben, True)}</ul></div>
-<div class="box dn"><h3>▼ Top 5 que caen</h3><ul class="rk">{lista(bajan, False)}</ul></div></div>
-<table style="margin-top:10px"><thead><tr><th>Subterritorio</th><th class="n">Mes</th><th class="n">Año pasado</th><th class="n">Var.</th><th class="n">Activos</th><th class="n">Año a la fecha</th><th class="n">Var. año</th></tr></thead>
+<div class="two"><div class="panel box up"><h3>▲ Top 5 que crecen</h3><ul class="rk">{lista(suben, True)}</ul></div>
+<div class="panel box dn"><h3>▼ Top 5 que caen</h3><ul class="rk">{lista(bajan, False)}</ul></div></div>
+<div class="panel" style="margin-top:10px"><table><thead><tr><th>Subterritorio</th><th class="n">Mes</th><th class="n">Año pasado</th><th class="n">Var.</th><th class="n">Activos</th><th class="n">Año a la fecha</th><th class="n">Var. año</th></tr></thead>
 <tbody>{trs}{tot_tr}</tbody></table>
-<div class="ley">● verde: arriba del año pasado · ● ámbar: hasta 10% abajo · ● rojo: más de 10% abajo · Activos: distribuidores con compra en el mes / con registro.</div>
+<div class="ley"><span class="dot verde"></span>verde: arriba del año pasado · <span class="dot ambar"></span>ámbar: hasta 10% abajo · <span class="dot rojo"></span>rojo: más de 10% abajo · Activos: distribuidores con compra en el mes / con registro.</div></div>
 <footer><span>Fuente: distributors.hycite.com · extraído {E(d.get('generado', ''))}</span><span>{DASH}</span></footer>
 </section>
 <section class="pg">
-<header><div class="mark">BONOS Y FONDO NL<small>Territorio 13588 · Alejandro Sepúlveda</small></div><div class="cut"><b>{E(titulo)}</b>Montos en MXN</div></header>
-<div class="money"><div>
+<header><div class="brand">{logo}<div class="mark">BONOS Y FONDO NL<small>Territorio 13588 · Alejandro Sepúlveda</small></div></div><div class="cut"><b>{E(titulo)}</b>Montos en MXN</div></header>
+<div class="money"><div class="panel">
 <h2>Bonos mensuales</h2>
 <div class="big"><div><span>Último pagado · {MES[bonos[0]['periodo'] % 100 - 1] if bonos else ''}</span><b>{mxn(bonos[0]['total']) if bonos else '—'}</b></div>
 <div><span>Estimado · {MES[est.get('periodo', 0) % 100 - 1] if est else ''}</span><b>{mxn(est.get('total', 0))}</b></div></div>
 <table><thead><tr><th>Mes</th><th class="n">Total MXN</th><th class="n">USD</th></tr></thead><tbody>{bon_tr}</tbody></table>
 <div class="ley">El estimado del mes se ajusta hasta que Hycite procesa el bono (alrededor del día 14).</div>
-</div><div>
+</div><div class="panel">
 <h2>Fondo Network Leader</h2>
 <div class="big"><div><span>Saldo · {MES[f0['periodo'] % 100 - 1] if f0 else ''}</span><b>{mxn(f0['saldo']) if f0 else '—'}</b></div>
 <div><span>Entró este mes</span><b>{mxn(f0['cargos']) if f0 else '—'}</b></div></div>
@@ -221,6 +239,10 @@ footer{{position:absolute;left:.5in;right:.5in;bottom:.3in;display:flex;justify-
         pg = b.new_page()
         pg.goto("file://" + hp)
         pg.wait_for_timeout(1500)
+        try:  # espera las fuentes Outfit / Plus Jakarta Sans (si no hay red, usa la sans del sistema)
+            pg.evaluate("document.fonts.ready.then(()=>true)")
+        except Exception:
+            pass
         pg.pdf(path=pdf, format="Letter", print_background=True, prefer_css_page_size=True)
         b.close()
 
