@@ -525,9 +525,11 @@ function renderCV(){
   // Mes a mes
   const ms=Object.keys(D[rep].meses||{}).sort(); const c=new Date(D.fecha_corte+'T12:00:00');
   const serie=ms.map(m=>{const r=filasDe(rep,m).filter(pasa);return [r.reduce((s,x)=>s+x.act,0),r.reduce((s,x)=>s+x.ant,0)]});
-  const mt=filasDe(rep,'MTD').filter(pasa); const labs=ms.map(perC); labs.push(perC(`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`)+(D[rep].MTD.periodo==='CURRENT'?'*':''));
-  serie.push([mt.reduce((s,x)=>s+x.act,0),mt.reduce((s,x)=>s+x.ant,0)]);
-  const y=c.getFullYear();
+  const enCurso=!D[rep].MTD.periodo||D[rep].MTD.periodo==='CURRENT';
+  const pM=enCurso?`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`:String(D[rep].MTD.periodo); /* cierre: el mes del MTD es el mes cerrado, no el de la fecha de corte */
+  const mt=filasDe(rep,'MTD').filter(pasa); const labs=ms.map(perC);
+  if(!ms.includes(pM)){labs.push(perC(pM)+(enCurso?'*':''));serie.push([mt.reduce((s,x)=>s+x.act,0),mt.reduce((s,x)=>s+x.ant,0)])}
+  const y=+pM.slice(0,4);
   $('lgMes').innerHTML=`<span><i style="background:var(--s1)"></i>${y}</span><span><i style="background:var(--s2)"></i>${y-1}</span>${D[rep].MTD.periodo==='CURRENT'?'<span>* mes en curso, comparado contra los mismos días del año pasado</span>':''}`;
   barras('chMes',labs,[{l:String(y),d:serie.map(s=>s[0]),c:'--s1'},{l:String(y-1),d:serie.map(s=>s[1]),c:'--s2'}],false,v=>usd(v)+' USD');
   // Subterritorios
@@ -708,7 +710,7 @@ function secciones(){
   return out;
 }
 function etiqueta(){
-  const c=new Date(D.fecha_corte+'T12:00:00'),corte=`Corte al ${c.getDate()} de ${MESL[c.getMonth()]} ${c.getFullYear()}`;
+  const c=new Date(D.fecha_corte+'T12:00:00'),pc=String((D.compras.MTD||{}).periodo||''),corte=D.tipo_corte==='cierre'&&/^\d{6}$/.test(pc)?`Cierre de ${MESL[+pc.slice(4,6)-1]} ${pc.slice(0,4)}`:`Corte al ${c.getDate()} de ${MESL[c.getMonth()]} ${c.getFullYear()}`;
   let f=[];
   if(st.tab==='compras'||st.tab==='ventas'){f.push($('fMes').selectedOptions[0]?.text||'');if(st.tab==='compras')f.push(st.tipo==='M'?'Solo mercancía':'Con premiums');
     f.push(...[st.prem,st.sub,st.comp&&nomComp(st.comp),st.suc&&cap(st.suc)].filter(Boolean))}
