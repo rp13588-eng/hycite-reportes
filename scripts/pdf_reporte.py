@@ -64,13 +64,18 @@ def calcular(d):
     for per in ("MTD", "YTD"):
         acc = defaultdict(lambda: [0.0, 0.0, set(), set()])
         for r in C[per]["filas"]:
-            s = (dist.get(r[0]) or {}).get("s") or "SIN SUBTERRITORIO"
+            info = dist.get(r[0]) or {}
+            s = info.get("s") or "SIN SUBTERRITORIO"
             a = acc[s]
             a[0] += r[1] + r[2]
             a[1] += r[4] + r[5]
-            a[3].add(r[0])
-            if r[1] + r[2] > 0:
-                a[2].add(r[0])
+            if info.get("est") != "baja":  # activos/total = solo vigentes (igual que el dashboard)
+                a[3].add(r[0])
+                if r[1] + r[2] > 0:
+                    a[2].add(r[0])
+        for i, info in dist.items():  # vigentes sin movimiento también cuentan en el total
+            if info.get("est") != "baja":
+                acc[info.get("s") or "SIN SUBTERRITORIO"][3].add(i)
         subs[per] = acc
     filas_sub = []
     for s, a in subs["MTD"].items():

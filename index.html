@@ -506,13 +506,16 @@ function render(){
 }
 
 function renderCV(){
-  const rep=st.tab, all=filasDe(rep,st.per), rows=all.filter(pasa), P=periodo(rep);
+  const rep=st.tab, all=filasDe(rep,st.per), P=periodo(rep);
+  /* vigentes sin movimiento en el periodo también cuentan en "Activos" (a/n) */
+  const ids=new Set(all.map(x=>x.id)), sinMov=Object.entries(D.distribuidores).filter(([i,d])=>d.est!=='baja'&&!ids.has(i)).map(([i,d])=>({id:i,n:d.n||d.pn||'?',s:d.s||'',pr:d.pr||'',c:d.c||'',nv:d.nv||'',suc:d.suc||'',est:d.est||'',act:0,ant:0}));
+  const rows=all.concat(sinMov).filter(pasa);
   const A=rows.reduce((s,x)=>s+x.act,0),B=rows.reduce((s,x)=>s+x.ant,0),p=pct(A,B);
   const vig=rows.filter(x=>x.est!=='baja'),act=vig.filter(x=>x.act>0).length;
   const que=rep==='compras'?(st.tipo==='M'?'Compras de mercancía':'Compras con premiums'):'Ventas';
   const filtro=[st.prem,st.sub,st.comp&&nomComp(st.comp),st.suc&&cap(st.suc)].filter(Boolean).join(' · ');
   // Semáforo por subterritorio (respeta mes, tipo, premier, sucursal y compañía; no el filtro de subterritorio)
-  const base=all.filter(x=>(!st.prem||x.pr===st.prem)&&(!st.suc||x.suc===st.suc)&&(!st.comp||x.c===st.comp));
+  const base=all.concat(sinMov).filter(x=>(!st.prem||x.pr===st.prem)&&(!st.suc||x.suc===st.suc)&&(!st.comp||x.c===st.comp));
   const subs=agrupar(base,x=>x.s).filter(s=>s.k!=='(sin dato)').sort((a,b)=>b.act-a.act);
   $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(A)}<small>USD</small></div><span class="pill ${luz(p)}">${p===null?'Sin año pasado':(p>=0?'▲ ':'▼ ')+fpt(p)}</span></div>
     <p class="contexto">${que} de ${P.act} (${P.hasta})${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${usd(B)}</b> de ${P.ant}.</p></div>
