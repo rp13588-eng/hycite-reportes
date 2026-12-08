@@ -580,45 +580,77 @@
     dir: uno(de('asc', 'desc')),
     azul: uno(v => v), rojo: uno(v => v),   // se normalizan juntos al final
   };
-  const copiaVista = v => Object.fromEntries(Object.keys(VISTA_BASE).map(k => [k, Array.isArray(VISTA_BASE[k]) ? [...(v[k] || [])] : v[k]]));
+  // Piezas para describir cómo se lee cada clave de una vista (las usa también la vista de cada dashboard).
+  const LEER = Object.freeze({ de, lista, uno });
+  const MAX_LARGO_VISTA = 4000;
 
-  function textoAVista(texto) {
-    const v = copiaVista(VISTA_BASE);
-    if (typeof texto !== 'string') return v;
-    for (const par of texto.replace(/^[#?]/, '').split('&')) {
-      const i = par.indexOf('=');
-      const k = i < 0 ? '' : par.slice(0, i);
-      if (!Object.prototype.hasOwnProperty.call(LEER_VISTA, k)) continue;
-      let valores;
-      try { valores = par.slice(i + 1).split(',').map(decodeURIComponent); } catch (e) { continue; }
-      const leido = LEER_VISTA[k](valores);
-      if (leido !== null && leido !== undefined) v[k] = leido;
+  // Una vista = un objeto plano de claves conocidas. Cada dashboard describe la suya: `base` (valores de fábrica),
+  // `leer` (clave → cómo se lee su lista de valores; null = se queda el de fábrica) y, si hace falta, `despues`
+  // (ajuste de la vista ya leída). Devuelve cómo pasarla a texto del link y de regreso.
+  function esquemaVista({ base, leer, despues }) {
+    const BASE = Object.freeze(Object.fromEntries(Object.keys(base).map(k => [k, Array.isArray(base[k]) ? Object.freeze([...base[k]]) : base[k]])));
+    const copia = v => Object.fromEntries(Object.keys(BASE).map(k => [k, Array.isArray(BASE[k]) ? [...(v[k] || [])] : v[k]]));
+    function deTexto(texto) {
+      const v = copia(BASE);
+      if (typeof texto !== 'string') return despues ? despues(v) : v;
+      for (const par of texto.replace(/^[#?]/, '').split('&')) {
+        const i = par.indexOf('=');
+        const k = i < 0 ? '' : par.slice(0, i);
+        if (!Object.prototype.hasOwnProperty.call(leer, k) || !Object.prototype.hasOwnProperty.call(BASE, k)) continue;
+        let valores;
+        try { valores = par.slice(i + 1).split(',').map(decodeURIComponent); } catch (e) { continue; }
+        const leido = leer[k](valores);
+        if (leido !== null && leido !== undefined) v[k] = leido;
+      }
+      return despues ? despues(v) : v;
     }
-    return { ...v, ...normalizarSemaforo(v) };
+    // base2 = valores que no hace falta escribir (de fábrica; la página le pasa además, p. ej., su corte inicial)
+    function aTexto(vista, base2) {
+      const b = { ...BASE, ...(base2 || {}) };
+      const v = { ...BASE, ...(vista || {}) };
+      const igual = (x, y) => (Array.isArray(x) ? x.length === (y || []).length && x.every((e, i) => e === y[i]) : x === y);
+      const partes = [];
+      for (const k of Object.keys(BASE)) {
+        if (igual(v[k], b[k])) continue;
+        const valores = Array.isArray(v[k]) ? v[k] : [v[k] === true ? '1' : v[k]];
+        partes.push(k + '=' + valores.map(x => encodeURIComponent(String(x))).join(','));
+      }
+      return partes.join('&');
+    }
+    const limpiar = t => aTexto(deTexto(String(t).slice(0, MAX_LARGO_VISTA)));
+    return { base: BASE, deTexto, aTexto, limpiar };
   }
 
-  // base = valores que no hace falta escribir (de fábrica; la página le pasa además su corte inicial)
-  function vistaATexto(vista, base) {
-    const b = { ...VISTA_BASE, ...(base || {}) };
-    const v = { ...VISTA_BASE, ...(vista || {}) };
-    const igual = (x, y) => (Array.isArray(x) ? x.length === (y || []).length && x.every((e, i) => e === y[i]) : x === y);
-    const partes = [];
-    for (const k of Object.keys(VISTA_BASE)) {
-      if (igual(v[k], b[k])) continue;
-      const valores = Array.isArray(v[k]) ? v[k] : [v[k] === true ? '1' : v[k]];
-      partes.push(k + '=' + valores.map(x => encodeURIComponent(String(x))).join(','));
-    }
-    return partes.join('&');
-  }
+  const ESQUEMA_COMPRAS = esquemaVista({ base: VISTA_BASE, leer: LEER_VISTA, despues: v => ({ ...v, ...normalizarSemaforo(v) }) });
+  const textoAVista = ESQUEMA_COMPRAS.deTexto;
+  const vistaATexto = ESQUEMA_COMPRAS.aTexto;
 
   // ------------------------------------------------------------------ vistas guardadas (etapa 5)
   // Una vista guardada = un nombre + el mismo texto que viaja en el link. La clave es el nombre sin mayúsculas ni
   // acentos, así "Región Norte" guardada en el iPhone y en la Mac es la misma vista. Borrar deja una marca con
   // fecha: sin ella, la vista reviviría al sincronizar con el equipo que todavía la tiene.
-  const MAX_VISTAS = 60, MAX_MARCAS = 200, MAX_NOMBRE = 40, MAX_LARGO_VISTA = 4000;
+  const MAX_VISTAS = 60, MAX_MARCAS = 200, MAX_NOMBRE = 40;
   const nombreVista = n => (typeof n === 'string' ? n.trim().replace(/\s+/g, ' ').slice(0, MAX_NOMBRE).trim() : '');
   const claveVista = n => nombreVista(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const textoLimpio = t => vistaATexto(textoAVista(String(t).slice(0, MAX_LARGO_VISTA)));
+  // Código de sincronización: 20 caracteres al azar (≈ 99 bits) sin 0, 1, I, L ni O, para dictarlo sin confusiones.
+  // Quien tiene el código ve y cambia las vistas: no hay otra llave. Los bytes al azar los pone la página (crypto).
+  const ALFABETO_CODIGO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  const LARGO_CODIGO = 20;
+  const enGrupos = c => c.match(/.{5}/g).join('-');
+  function nuevoCodigo(bytes) {
+    let c = '';
+    const tope = 256 - (256 % ALFABETO_CODIGO.length);   // los bytes de arriba se descartan: todas las letras salen igual de seguido
+    for (const b of bytes || []) {
+      if (b < tope) c += ALFABETO_CODIGO[b % ALFABETO_CODIGO.length];
+      if (c.length === LARGO_CODIGO) return enGrupos(c);
+    }
+    return '';
+  }
+  function normalizarCodigo(texto) {
+    const c = String(texto == null ? '' : texto).toUpperCase().replace(/[\s-]/g, '');
+    return c.length === LARGO_CODIGO && [...c].every(x => ALFABETO_CODIGO.includes(x)) ? enGrupos(c) : '';
+  }
+
   // De dos versiones de la misma vista gana la más reciente; el empate se resuelve igual en todos los equipos
   const gana = (a, b) => {
     if (a.mod !== b.mod) return a.mod > b.mod ? a : b;
@@ -626,6 +658,8 @@
     return JSON.stringify([a.texto, a.nombre]) >= JSON.stringify([b.texto, b.nombre]) ? a : b;
   };
 
+  // textoLimpio = cómo se limpia el texto de una vista (el `limpiar` del esquema de esa página)
+  function fabricaVistas(textoLimpio) {
   function normalizarVistas(x) {
     const entrada = Array.isArray(x) ? x : (x && Array.isArray(x.vistas) ? x.vistas : []);
     const porClave = new Map();
@@ -687,25 +721,6 @@
     return todas.filter(v => !v.borrada).concat(marcas).sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : 0));
   }
 
-  // Código de sincronización: 20 caracteres al azar (≈ 99 bits) sin 0, 1, I, L ni O, para dictarlo sin confusiones.
-  // Quien tiene el código ve y cambia las vistas: no hay otra llave. Los bytes al azar los pone la página (crypto).
-  const ALFABETO_CODIGO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const LARGO_CODIGO = 20;
-  const enGrupos = c => c.match(/.{5}/g).join('-');
-  function nuevoCodigo(bytes) {
-    let c = '';
-    const tope = 256 - (256 % ALFABETO_CODIGO.length);   // los bytes de arriba se descartan: todas las letras salen igual de seguido
-    for (const b of bytes || []) {
-      if (b < tope) c += ALFABETO_CODIGO[b % ALFABETO_CODIGO.length];
-      if (c.length === LARGO_CODIGO) return enGrupos(c);
-    }
-    return '';
-  }
-  function normalizarCodigo(texto) {
-    const c = String(texto == null ? '' : texto).toUpperCase().replace(/[\s-]/g, '');
-    return c.length === LARGO_CODIGO && [...c].every(x => ALFABETO_CODIGO.includes(x)) ? enGrupos(c) : '';
-  }
-
   // Lee lo que hay en el servidor para ese código, lo junta con lo de este equipo y sube el resultado solo si hace
   // falta. Nunca pierde lo de este equipo: si algo falla devuelve la lista que ya tenía (o la ya fusionada).
   // pedir = fetch. El código va en el encabezado Authorization, no en la dirección (las direcciones quedan en registros).
@@ -741,9 +756,15 @@
     if (!r.ok) return sinSubir(estado(r));
     return { ok: true, vistas: juntas, subio: true, cambio };
   }
+  return { normalizar: normalizarVistas, visibles: vistasVisibles, guardar: guardarVista, borrar: borrarVista,
+           renombrar: renombrarVista, fusionar: fusionarVistas, sincronizar: sincronizarVistas };
+  }
+  const vistasPara = esquema => fabricaVistas(esquema.limpiar);
+  const { normalizar: normalizarVistas, visibles: vistasVisibles, guardar: guardarVista, borrar: borrarVista,
+          renombrar: renombrarVista, fusionar: fusionarVistas, sincronizar: sincronizarVistas } = vistasPara(ESQUEMA_COMPRAS);
 
   return { SIN_SUC, SIN_NIV, REDES, RANGO, DIMS, MESES, conMov, esNuevo, enriquecer, filtrar, totales, opciones, podar,
-           VISTA_BASE, textoAVista, vistaATexto,
+           VISTA_BASE, textoAVista, vistaATexto, LEER, esquemaVista, ESQUEMA_COMPRAS, vistasPara,
            normalizarVistas, vistasVisibles, guardarVista, borrarVista, renombrarVista, fusionarVistas,
            nuevoCodigo, normalizarCodigo, sincronizarVistas,
            agrupar, agruparConGrupo, etiquetaGrupo, grupoActivo,
