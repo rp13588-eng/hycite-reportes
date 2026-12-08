@@ -5,7 +5,8 @@ Una "cifra" es cualquier número que se lee en pantalla: montos, porcentajes, co
 foto y otra solo cambia el texto que acompaña a la cifra (un nombre, una flecha), se anota aparte y no cuenta
 como diferencia. El orden de las filas de una tabla tampoco cuenta: cada fila se busca por su nombre o número.
 
-Uso:  comparar_fotos.py <antes.json> <despues.json> [--ignorar <trozo de la clave>]… [--todo]
+Uso:  comparar_fotos.py <antes.json> <despues.json> [--ignorar <trozo de la clave>]… [--tolerancia 1] [--todo]
+--tolerancia 1 anota aparte (sin contarlo como diferencia) un monto que cambia en $1 por redondeo.
 Sale con 0 si ninguna cifra cambió, faltó ni sobró; con 1 si hubo diferencias.
 """
 import json
@@ -69,17 +70,32 @@ def aplanar(foto):
     return plano
 
 
-def comparar(antes, despues, ignorar=()):
+def _es_redondeo(ca, cd, tolerancia):
+    """Mismas cifras salvo montos en dólares que difieren en `tolerancia` o menos (la suma exacta acaba en .50)."""
+    if not tolerancia or len(ca) != len(cd):
+        return False
+    for x, y in zip(ca, cd):
+        if x == y:
+            continue
+        if '$' not in x or '$' not in y or '%' in x or '/' in x or '%' in y or '/' in y:
+            return False
+        val = lambda t: float(t.replace('$', '').replace(',', ''))
+        if abs(val(x) - val(y)) > tolerancia + 1e-9:
+            return False
+    return True
+
+
+def comparar(antes, despues, ignorar=(), tolerancia=0):
     a, d = aplanar(antes), aplanar(despues)
     fuera = lambda k: any(t in k for t in ignorar)
-    r = {'iguales': 0, 'distintas': [], 'textos': [], 'faltan': [], 'sobran': []}
+    r = {'iguales': 0, 'distintas': [], 'redondeo': [], 'textos': [], 'faltan': [], 'sobran': []}
     for k, va in a.items():
         if fuera(k):
             continue
         if k not in d:
             r['faltan'].append(k)
         elif cifras(va) != cifras(d[k]):
-            r['distintas'].append((k, va, d[k]))
+            r['redondeo' if _es_redondeo(cifras(va), cifras(d[k]), tolerancia) else 'distintas'].append((k, va, d[k]))
         elif va != d[k]:
             r['textos'].append((k, va, d[k]))
         else:
@@ -106,9 +122,11 @@ def main(argv):
     antes, despues = (json.load(open(p, encoding='utf-8')) for p in argv[1:3])
     ignorar = tuple(argv[i + 1] for i, x in enumerate(argv) if x == '--ignorar')
     todo = '--todo' in argv
-    r = comparar(antes, despues, ignorar)
+    tolerancia = float(argv[argv.index('--tolerancia') + 1]) if '--tolerancia' in argv else 0
+    r = comparar(antes, despues, ignorar, tolerancia)
     print(f"Cifras iguales: {r['iguales']:,} · distintas: {len(r['distintas'])} · faltan: {len(r['faltan'])} · "
-          f"sobran: {len(r['sobran'])} · cambios de puro texto: {len(r['textos'])}")
+          f"sobran: {len(r['sobran'])} · cambios de puro texto: {len(r['textos'])}"
+          + (f" · $1 de redondeo: {len(r['redondeo'])}" if tolerancia else ''))
     tope = None if todo else 25
     for nombre in ('distintas', 'faltan', 'sobran'):
         for x in r[nombre][:tope]:

@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/core.js?v=20261208"></script>
 <style>
 /* Diseño F · Mosaico (30-nov-2026): fondo plata claro, paneles blancos redondeados, héroe navy, números Outfit en azul CHASEP */
 :root{
@@ -407,11 +408,13 @@ const st={tab:'compras',per:'MTD',tipo:'MP',prem:'',sub:'',suc:'',comp:'',q:'',a
 let D=null,BD={},BDE=null,LL=null,PK=null,charts={};
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const usd=(v,dec=0)=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});
-const pct=(a,b)=>b>0?(a-b)/b*100:null;
-const luz=p=>p===null?'nuevo':p>=0?'verde':p>=-10?'ambar':'rojo';
+// Base común (assets/core.js, copia de la del dashboard de Compras): redes, filtros, periodos, semáforo y formato.
+const Core=window.ComprasCore;
+const usd=Core.usd, pct=Core.variacion;
+const SEM_CLASE={azul:'verde',plata:'ambar',rojo:'rojo',sinbase:'nuevo'};
+const luz=(a,b)=>SEM_CLASE[Core.semaforo(a,b)];
 const LUZT={verde:'Arriba del año pasado',ambar:'Hasta 10% abajo',rojo:'Más de 10% abajo',nuevo:'Sin año pasado'};
-const fpt=p=>p===null?'Nuevo':(p>=0?'+':'')+p.toFixed(1)+'%';
+const fpt=p=>Core.pctTexto(p,'Nuevo');
 const fp=p=>`<span class="${p===null?'':p>=0?'up':'down'}">${p===null?'<span class="tag nuevo">Nuevo</span>':fpt(p)}</span>`;
 const perL=p=>{p=String(p);return MESL[+p.slice(4,6)-1]+' '+p.slice(0,4)};
 const perC=p=>{p=String(p);return MES[+p.slice(4,6)-1]+' '+p.slice(2,4)};
@@ -474,15 +477,20 @@ function periodo(rep){
   const hasta=cierre?'mes cerrado':`al ${c.getDate()} de ${MESL[m]}`;
   return st.per==='MTD'?{act:`${MESL[m]} ${y}`,ant:`${MESL[m]} ${y-1}`,hasta}:{act:`enero a ${MESL[m]} ${y}`,ant:`enero a ${MESL[m]} ${y-1}`,hasta};
 }
+// Filas del periodo con el formato de la base común: a = actual, b = año pasado, st = subterritorio,
+// co = compañía, pr = red, bj = baja, suc = sucursal, niv = nivel. per = 'MTD' | 'YTD' | 'AAAAMM'.
 function filasDe(rep,per){
-  const src=/^\d{6}$/.test(per)?(D[rep].meses||{})[per]||[]:D[rep][per].filas;
-  return src.map(f=>{const d=D.distribuidores[f[0]]||{};let act,ant;
-    if(rep==='compras'){act=st.tipo==='M'?f[1]:f[1]+f[2];ant=st.tipo==='M'?f[4]:f[4]+f[5]}else{act=f[1];ant=f[2]}
-    return {id:f[0],n:d.n||d.pn||'?',s:d.s||'',pr:d.pr||'',c:d.c||'',nv:d.nv||'',suc:d.suc||'',est:d.est||'',act,ant}});
+  const mtd=(Core.mesesDisponibles(D,rep).find(x=>x.mtd)||{}).k||String(D[rep].MTD.periodo||'');
+  const sel=per==='YTD'?{tipo:'ytd'}:{tipo:'meses',meses:[per==='MTD'?mtd:per]};
+  const r=Core.periodoPortal(D,sel,null,null,{reporte:rep});
+  return r.error?[]:Core.enriquecer(Core.conConcepto(r.dist,rep==='compras'?st.tipo:'MP'),null,D);
 }
-const pasa=x=>(!st.prem||x.pr===st.prem)&&(!st.sub||x.s===st.sub)&&(!st.suc||x.suc===st.suc)&&(!st.comp||x.c===st.comp);
+// Los filtros de la barra, como los entiende la base común (lista vacía = todos)
+const filtroActual=()=>({red:st.prem,subs:st.sub?[st.sub]:[],sucs:st.suc?[st.suc]:[],cias:st.comp?[Core.clasificar(st.comp,null,D).co]:[]});
 const nomComp=c=>cap((D.companias[c]||{}).nombre||(D.distribuidores[c]||{}).n||c);
-function agrupar(rows,key){const g={};rows.forEach(x=>{const k=key(x)||'(sin dato)';const o=g[k]=g[k]||{k,act:0,ant:0,a:0,n:0};o.act+=x.act;o.ant+=x.ant;if(x.est!=='baja'){o.n++;if(x.act>0)o.a++}});return Object.values(g).map(o=>({...o,p:pct(o.act,o.ant),dv:o.act-o.ant,prom:o.a?o.act/o.a:0}))}
+// Grupos con lo que enseñan las tablas: actual, año pasado, variación, diferencia, activos/vigentes y promedio por activo
+const grupos=(filas,dim)=>Core.agrupar(filas,dim).map(g=>({k:g.k,act:g.a,ant:g.b,a:g.act,n:g.vig,p:pct(g.a,g.b),dv:g.a-g.b,prom:g.act?g.a/g.act:0}));
+const SIN_CLAS='SIN CLASIFICAR';
 function ordenar(arr,s){return arr.sort((a,b)=>{const va=a[s.k]??-1e18,vb=b[s.k]??-1e18;return (typeof va==='string'?va.localeCompare(vb):va-vb)*s.d})}
 function thead(cols,s){return '<thead><tr>'+cols.map(c=>`<th class="${c[2]||''}" data-k="${c[0]}" aria-sort="${s&&s.k===c[0]?(s.d<0?'descending':'ascending'):'none'}">${c[1]}${s&&s.k===c[0]?(s.d<0?' ↓':' ↑'):''}</th>`).join('')+'</tr></thead>'}
 function bindSort(id,key){document.querySelectorAll(`#${id} th`).forEach(th=>th.onclick=()=>{const k=th.dataset.k;st[key]={k,d:st[key].k===k?-st[key].d:-1};render()})}
@@ -506,43 +514,41 @@ function render(){
 }
 
 function renderCV(){
-  const rep=st.tab, all=filasDe(rep,st.per), P=periodo(rep);
-  /* vigentes sin movimiento en el periodo también cuentan en "Activos" (a/n) */
-  const ids=new Set(all.map(x=>x.id)), sinMov=Object.entries(D.distribuidores).filter(([i,d])=>d.est!=='baja'&&!ids.has(i)).map(([i,d])=>({id:i,n:d.n||d.pn||'?',s:d.s||'',pr:d.pr||'',c:d.c||'',nv:d.nv||'',suc:d.suc||'',est:d.est||'',act:0,ant:0}));
-  const rows=all.concat(sinMov).filter(pasa);
-  const A=rows.reduce((s,x)=>s+x.act,0),B=rows.reduce((s,x)=>s+x.ant,0),p=pct(A,B);
-  const vig=rows.filter(x=>x.est!=='baja'),act=vig.filter(x=>x.act>0).length;
+  const rep=st.tab, todas=filasDe(rep,st.per), P=periodo(rep), F=filtroActual();
+  const rows=Core.filtrar(todas,F), T=Core.totales(rows), AC=Core.actividad(rows);
+  const A=T.a,B=T.b,p=T.varPct,act=AC.activos,nVig=AC.vigentes;
   const que=rep==='compras'?(st.tipo==='M'?'Compras de mercancía':'Compras con premiums'):'Ventas';
   const filtro=[st.prem,st.sub,st.comp&&nomComp(st.comp),st.suc&&cap(st.suc)].filter(Boolean).join(' · ');
   // Semáforo por subterritorio (respeta mes, tipo, premier, sucursal y compañía; no el filtro de subterritorio)
-  const base=all.concat(sinMov).filter(x=>(!st.prem||x.pr===st.prem)&&(!st.suc||x.suc===st.suc)&&(!st.comp||x.c===st.comp));
-  const subs=agrupar(base,x=>x.s).filter(s=>s.k!=='(sin dato)').sort((a,b)=>b.act-a.act);
-  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(A)}<small>USD</small></div><span class="pill ${luz(p)}">${p===null?'Sin año pasado':(p>=0?'▲ ':'▼ ')+fpt(p)}</span></div>
+  const subs=grupos(Core.filtrar(todas,{...F,subs:[]}),'subs').filter(s=>s.k!==SIN_CLAS);
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(A)}<small>USD</small></div><span class="pill ${luz(A,B)}">${p===null?'Sin año pasado':(p>=0?'▲ ':'▼ ')+fpt(p)}</span></div>
     <p class="contexto">${que} de ${P.act} (${P.hasta})${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${usd(B)}</b> de ${P.ant}.</p></div>
-    <div class="datos"><span><b class="${A-B<0?'neg':''}">${(A-B>=0?'+':'')+usd(A-B)}</b> de diferencia</span><span><b>${act} de ${vig.length}</b> distribuidores con actividad</span><span><b>${usd(act?A/act:0)}</b> promedio por activo</span></div></div>
-    <div class="semaforo">${subs.map(s=>{const l=luz(s.p),si=D.subterritorios[s.k]||{};return `<button class="luz ${l}" data-sub="${s.k}" aria-pressed="${st.sub===s.k}" title="${LUZT[l]}"><span class="nom">${s.k}<span>${si.nivel||''}</span></span><span class="val">${usd(s.act)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${fpt(s.p)}</span><span class="ant">${usd(s.ant)} año pasado · ${s.a}/${s.n} activos</span></button>`}).join('')}</div>
+    <div class="datos"><span><b class="${A-B<0?'neg':''}">${(A-B>=0?'+':'')+usd(A-B)}</b> de diferencia</span><span><b>${act} de ${nVig}</b> distribuidores con actividad</span><span><b>${usd(AC.promedio)}</b> promedio por activo</span></div></div>
+    <div class="semaforo">${subs.map(s=>{const l=luz(s.act,s.ant),si=D.subterritorios[s.k]||{};return `<button class="luz ${l}" data-sub="${s.k}" aria-pressed="${st.sub===s.k}" title="${LUZT[l]}"><span class="nom">${s.k}<span>${si.nivel||''}</span></span><span class="val">${usd(s.act)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${fpt(s.p)}</span><span class="ant">${usd(s.ant)} año pasado · ${s.a}/${s.n} activos</span></button>`}).join('')}</div>
     <div class="claves"><span><i style="background:var(--verde)"></i>Arriba del año pasado</span><span><i style="background:var(--amb)"></i>Hasta 10% abajo</span><span><i style="background:var(--rojo)"></i>Más de 10% abajo</span><span>Toca un subterritorio para filtrar</span></div>`;
   document.querySelectorAll('.luz').forEach(b=>b.onclick=()=>{st.sub=st.sub===b.dataset.sub?'':b.dataset.sub;$('fSub').value=st.sub;llenarComp();render()});
   if(rep==='ventas'&&(D.errores||[]).length)$('avisos').innerHTML=`<div class="aviso"><b>Revisar:</b> ${D.errores.map(esc).join(' · ')}</div>`;
   else if((D.errores||[]).some(e=>e.startsWith('Compraron')))$('avisos').innerHTML=`<div class="aviso">${esc(D.errores.find(e=>e.startsWith('Compraron')))}</div>`;
   // Mes a mes
   const ms=Object.keys(D[rep].meses||{}).sort(); const c=new Date(D.fecha_corte+'T12:00:00');
-  const serie=ms.map(m=>{const r=filasDe(rep,m).filter(pasa);return [r.reduce((s,x)=>s+x.act,0),r.reduce((s,x)=>s+x.ant,0)]});
+  const delMes=m=>{const t=Core.totales(Core.filtrar(filasDe(rep,m),F));return [t.a,t.b]};
+  const serie=ms.map(delMes);
   const enCurso=!D[rep].MTD.periodo||D[rep].MTD.periodo==='CURRENT';
   const pM=enCurso?`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`:String(D[rep].MTD.periodo); /* cierre: el mes del MTD es el mes cerrado, no el de la fecha de corte */
-  const mt=filasDe(rep,'MTD').filter(pasa); const labs=ms.map(perC);
-  if(!ms.includes(pM)){labs.push(perC(pM)+(enCurso?'*':''));serie.push([mt.reduce((s,x)=>s+x.act,0),mt.reduce((s,x)=>s+x.ant,0)])}
+  const labs=ms.map(perC);
+  if(!ms.includes(pM)){labs.push(perC(pM)+(enCurso?'*':''));serie.push(delMes('MTD'))}
   const y=+pM.slice(0,4);
   $('lgMes').innerHTML=`<span><i style="background:var(--s1)"></i>${y}</span><span><i style="background:var(--s2)"></i>${y-1}</span>${D[rep].MTD.periodo==='CURRENT'?'<span>* mes en curso, comparado contra los mismos días del año pasado</span>':''}`;
   barras('chMes',labs,[{l:String(y),d:serie.map(s=>s[0]),c:'--s1'},{l:String(y-1),d:serie.map(s=>s[1]),c:'--s2'}],false,v=>usd(v)+' USD');
   // Subterritorios
-  const sub2=ordenar(agrupar(rows,x=>x.s).map(s=>({...s,nv:(D.subterritorios[s.k]||{}).nivel||'',l:luz(s.p)})),st.sS);
+  const sub2=ordenar(grupos(rows,'subs').map(s=>({...s,k:s.k===SIN_CLAS?'(sin dato)':s.k,nv:(D.subterritorios[s.k]||{}).nivel||'',l:luz(s.act,s.ant)})),st.sS);
   $('tbSub').innerHTML=thead([['k','Subterritorio'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['dv','Diferencia','n'],['a','Activos','n'],['prom','Promedio','n']],st.sS)+'<tbody>'+
     sub2.map(s=>`<tr><td><span class="dot ${s.l}" title="${LUZT[s.l]}"></span><b>${s.k}</b><span class="tag">${s.nv}</span></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n ${s.dv>=0?'up':'down'}">${usd(s.dv)}</td><td class="n">${s.a}/${s.n}</td><td class="n">${usd(s.prom)}</td></tr>`).join('')+
-    `<tr class="tot"><td>Total</td><td class="n">${usd(A)}</td><td class="n">${usd(B)}</td><td class="n">${fp(p)}</td><td class="n">${usd(A-B)}</td><td class="n">${act}/${vig.length}</td><td class="n">${usd(act?A/act:0)}</td></tr></tbody>`;
+    `<tr class="tot"><td>Total</td><td class="n">${usd(A)}</td><td class="n">${usd(B)}</td><td class="n">${fp(p)}</td><td class="n">${usd(A-B)}</td><td class="n">${act}/${nVig}</td><td class="n">${usd(AC.promedio)}</td></tr></tbody>`;
   bindSort('tbSub','sS');
-  // Compañías
-  const comps=ordenar(agrupar(rows,x=>x.c).map(c=>({...c,nom:nomComp(c.k),s:(D.companias[c.k]||{}).s||(D.distribuidores[c.k]||{}).s||'',nv:(D.distribuidores[c.k]||{}).nv||'',l:luz(c.p)})),st.sC);
+  // Compañías (la base común las agrupa por nombre; el líder da su subterritorio y nivel)
+  const lider={};todas.forEach(x=>{lider[x.co]=lider[x.co]||(D.distribuidores[x.id]||{}).c||x.id});
+  const comps=ordenar(grupos(rows,'cias').map(c=>{const i=lider[c.k]||'';return {...c,nom:cap(c.k),s:(D.companias[i]||{}).s||(D.distribuidores[i]||{}).s||'',nv:(D.distribuidores[i]||{}).nv||'',l:luz(c.act,c.ant)}}),st.sC);
   const vc=comps.slice(0,st.topC);
   $('tbComp').innerHTML=thead([['nom','Compañía'],['s','Subterritorio'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['a','Activos','n'],['prom','Promedio','n']],st.sC)+'<tbody>'+
     vc.map(c=>`<tr><td><span class="dot ${c.l}"></span><b>${esc(c.nom)}</b><span class="tag">${c.nv}</span></td><td>${c.s}</td><td class="n">${usd(c.act)}</td><td class="n mut">${usd(c.ant)}</td><td class="n">${fp(c.p)}</td><td class="n">${c.a}/${c.n}</td><td class="n">${usd(c.prom)}</td></tr>`).join('')+'</tbody>';
@@ -550,11 +556,11 @@ function renderCV(){
   $('masComp').classList.toggle('hidden',comps.length<=12);
   $('masComp').textContent=st.topC<comps.length?`Ver las ${comps.length} compañías`:'Ver solo las primeras 12';
   // Sucursales
-  const sucs=agrupar(rows,x=>x.suc?cap(x.suc):'Sin sucursal (bajas)').sort((a,b)=>b.act-a.act); const mx=Math.max(...sucs.map(s=>Math.max(s.act,0)),1);
+  const sucs=grupos(rows,'sucs').map(s=>({...s,k:s.k===Core.SIN_SUC?'Sin sucursal (bajas)':cap(s.k)})); const mx=Math.max(...sucs.map(s=>Math.max(s.act,0)),1);
   $('tbSuc').innerHTML=thead([['k','Sucursal'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['a','Activos','n'],['w','Participación']])+'<tbody>'+
-    sucs.map(s=>`<tr><td><span class="dot ${luz(s.p)}"></span><b>${esc(s.k)}</b></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n">${s.a}/${s.n}</td><td><span class="bar" style="width:${Math.max(2,s.act/mx*140)}px"></span> <span class="mut">${A>0?(s.act/A*100).toFixed(0):0}%</span></td></tr>`).join('')+'</tbody>';
-  // Distribuidores
-  let dl=rows.map(x=>({...x,p:pct(x.act,x.ant),dv:x.act-x.ant,cn:nomComp(x.c)}));
+    sucs.map(s=>`<tr><td><span class="dot ${luz(s.act,s.ant)}"></span><b>${esc(s.k)}</b></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n">${s.a}/${s.n}</td><td><span class="bar" style="width:${Math.max(2,s.act/mx*140)}px"></span> <span class="mut">${A>0?(s.act/A*100).toFixed(0):0}%</span></td></tr>`).join('')+'</tbody>';
+  // Distribuidores (nombre y avisos de tu hoja; cifras de la base común)
+  let dl=rows.map(x=>{const d=D.distribuidores[x.id]||{};return {id:x.id,n:d.n||d.pn||'?',nv:x.niv,cn:cap(x.co),s:x.st===SIN_CLAS?'':x.st,est:d.est||'',act:x.a,ant:x.b,p:pct(x.a,x.b),dv:x.a-x.b}});
   const q=st.q.toLowerCase(); if(q)dl=dl.filter(x=>x.n.toLowerCase().includes(q)||x.id.includes(q));
   const f={act:x=>x.act>0,sin:x=>x.act<=0,nuevo:x=>x.act>0&&x.ant<=0,cae:x=>x.ant>0&&x.act<x.ant,crece:x=>x.ant>0&&x.act>x.ant}[st.act]; if(f)dl=dl.filter(f);
   ordenar(dl,st.sD); const vd=dl.slice(0,st.topD);
@@ -613,10 +619,10 @@ function renderBonos(){
   const meses=Object.keys(BD).sort(),conc=Object.keys(CONC).filter(c=>meses.some(p=>(BD[p].conceptos||{})[c]));
   const sumC=(yy,c)=>meses.filter(p=>+p.slice(0,4)===yy&&+p.slice(4,6)<=m).reduce((s,p)=>s+((BD[p].conceptos||{})[c]||0),0);
   const pu=prev?pct(u.total,prev.total):null;
-  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(u.total)}<small>MXN</small></div>${prev?`<span class="pill ${luz(pu)}">${(pu>=0?'▲ ':'▼ ')+fpt(pu)}</span>`:''}</div>
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(u.total)}<small>MXN</small></div>${prev?`<span class="pill ${luz(u.total,prev.total)}">${(pu>=0?'▲ ':'▼ ')+fpt(pu)}</span>`:''}</div>
     <p class="contexto">Bono pagado por ${perL(u.periodo)}${prev?`, contra <b>${usd(prev.total)}</b> de ${perL(prev.periodo)}`:''}. En el año llevas <b>${usd(a1)}</b> (${fpt(pa)} contra enero a ${MESL[m-1]} de ${y-1}).</p></div>
     <div class="datos">${est?`<span><b>${usd(est.total)}</b> estimado de ${MESL[+String(est.periodo).slice(4,6)-1]} hasta hoy</span>`:''}<span><b>${usd(a1/m)}</b> promedio mensual ${y}</span><span><b>${usd(u.total_usd)}</b> USD (TC ${(+u.tc).toFixed(2)})</span></div></div>
-    <div class="semaforo">${conc.map(c=>{const a=sumC(y-1,c),v=sumC(y,c),pp=a?pct(v,a):null,l=luz(pp);return `<div class="luz ${l}" style="cursor:default;background:var(--panel)"><span class="nom">${CONC[c][0]}</span><span class="val">${usd(v)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${pp===null?'Nuevo en '+y:fpt(pp)}</span><span class="ant">${usd(a)} en ene–${MES[m-1].toLowerCase()} ${y-1}</span></div>`}).join('')}</div>
+    <div class="semaforo">${conc.map(c=>{const a=sumC(y-1,c),v=sumC(y,c),pp=a?pct(v,a):null,l=luz(v,a);return `<div class="luz ${l}" style="cursor:default;background:var(--panel)"><span class="nom">${CONC[c][0]}</span><span class="val">${usd(v)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${pp===null?'Nuevo en '+y:fpt(pp)}</span><span class="ant">${usd(a)} en ene–${MES[m-1].toLowerCase()} ${y-1}</span></div>`}).join('')}</div>
     <div class="claves"><span>Enero a ${MESL[m-1]} de ${y} contra el mismo tramo de ${y-1}, MXN con IVA</span></div>`;
   if(aviso)$('avisos').innerHTML=`<div class="aviso"><b>Aviso en tu estado de cuenta de ${perL(u.periodo)}:</b> ${esc(aviso)}. Tus compras personales de 3 de los últimos 4 meses están abajo del mínimo de $2,250 USD; afecta el ajuste de reserva.</div>`;
   $('lgB').innerHTML=conc.map(c=>`<span><i style="background:var(${CONC[c][1]})"></i>${CONC[c][0]}</span>`).join('');

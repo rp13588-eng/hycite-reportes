@@ -72,6 +72,22 @@ class Comparar(unittest.TestCase):
         r = comparar(foto(sub=dos[:1]), foto(sub=dos))
         self.assertEqual(len(r['sobran']), 2)
 
+    def test_con_tolerancia_un_peso_de_redondeo_se_anota_aparte(self):
+        r = comparar(foto(), foto(total='$50,387USD'), tolerancia=1)
+        self.assertEqual(r['distintas'], [])
+        self.assertEqual(r['redondeo'], [('2026-12-07 / compras / mes del corte / total', '$50,386USD', '$50,387USD')])
+
+    def test_la_tolerancia_no_perdona_dos_pesos_ni_un_conteo_distinto(self):
+        self.assertEqual(len(comparar(foto(), foto(total='$50,388USD'), tolerancia=1)['distintas']), 1)
+        a = foto(sub=[{'k': 'A', 'c': ['A', '7/13']}])
+        b = foto(sub=[{'k': 'A', 'c': ['A', '8/13']}])
+        self.assertEqual(len(comparar(a, b, tolerancia=1)['distintas']), 1)
+
+    def test_la_tolerancia_no_aplica_a_los_porcentajes(self):
+        a = foto(sub=[{'k': 'A', 'c': ['A', '-8.8%']}])
+        b = foto(sub=[{'k': 'A', 'c': ['A', '-9.1%']}])
+        self.assertEqual(len(comparar(a, b, tolerancia=1)['distintas']), 1)
+
     def test_se_puede_dejar_fuera_lo_que_cambia_a_proposito(self):
         r = comparar(foto(), foto(total='$1USD'), ignorar=('/ total',))
         self.assertEqual(r['distintas'], [])
