@@ -131,6 +131,18 @@ class SemanaDe(unittest.TestCase):
     def test_una_semana_de_calendario_sin_corte_es_un_hueco(self):
         self.assertEqual(semana_de(INDICE, '2026-11-26')['falta'], 'hueco')          # falta el del 16-nov
 
+    def test_domingo_y_lunes_de_la_semana_siguiente_son_cortes_seguidos(self):
+        # pasó de verdad: el corte salía el domingo en la noche (8-nov) y el siguiente salió el lunes 16-nov (8 días)
+        con16 = INDICE + [{'fecha': '2026-11-16', 'tipo': 'semanal'}]
+        self.assertEqual(semana_de(con16, '2026-11-16'), {'anterior': '2026-11-08', 'falta': ''})
+        self.assertEqual(semana_de(con16, '2026-11-26'), {'anterior': '2026-11-16', 'falta': ''})
+
+    def test_hay_hueco_solo_si_ademas_pasaron_mas_de_10_dias(self):
+        de = lambda a, b: semana_de([{'fecha': a, 'tipo': 'semanal'}, {'fecha': b, 'tipo': 'semanal'}], b)['falta']
+        self.assertEqual(de('2026-03-07', '2026-03-16'), '')        # sábado → lunes, 9 días: llegó tarde
+        self.assertEqual(de('2026-03-05', '2026-03-16'), 'hueco')   # jueves → lunes, 11 días y una semana sin corte
+        self.assertEqual(de('2026-03-02', '2026-03-14'), '')        # lunes → sábado, 12 días, semanas seguidas
+
     def test_de_un_mes_a_otro_sin_el_cierre_falta_el_cierre(self):
         self.assertEqual(semana_de(INDICE, '2026-11-03')['falta'], 'cierre')         # falta el cierre de octubre
 

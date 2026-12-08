@@ -51,7 +51,8 @@ def semana_de(indice, fecha):
     """Corte anterior con el que se arma la semana de `fecha`, o por qué no se puede armar.
 
     Misma regla que la página: el corte anterior es el que sigue hacia atrás en el historial; no hay semana si
-    entre los dos queda una semana de calendario (lunes a domingo) sin corte ('hueco') o si son de meses distintos
+    entre los dos queda una semana de calendario (lunes a domingo) sin corte y pasaron más de 10 días ('hueco'; domingo →
+    lunes de la semana siguiente son cortes seguidos) o si son de meses distintos
     y el anterior no es el cierre de su mes ('cierre')."""
     tipos = {}
     for x in indice or []:
@@ -66,7 +67,7 @@ def semana_de(indice, fecha):
     anterior = fechas[i - 1]
     semana = lambda f: (_dia(f) - 1) // 7                      # el día ordinal 1 fue lunes
     mes_datos = lambda f: int(f[:4]) * 12 + int(f[5:7]) - (1 if tipos[f] == 'cierre' else 0)   # el cierre trae el mes anterior
-    if semana(fecha) - semana(anterior) > 1:
+    if semana(fecha) - semana(anterior) > 1 and _dia(fecha) - _dia(anterior) > 10:
         return {'anterior': anterior, 'falta': 'hueco'}
     if mes_datos(anterior) != mes_datos(fecha) and tipos[anterior] != 'cierre':
         return {'anterior': anterior, 'falta': 'cierre'}

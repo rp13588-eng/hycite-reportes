@@ -471,8 +471,10 @@
   //   falta ''             se puede armar
   //   falta 'no_esta'      el corte no está en el historial
   //   falta 'sin_anterior' no hay un corte más atrás
-  //   falta 'hueco'        entre los dos hay al menos una semana (de lunes a domingo) sin corte
+  //   falta 'hueco'        entre los dos hay una semana (de lunes a domingo) sin corte y pasaron más de 10 días.
+  //                        Domingo → lunes de la semana siguiente (8 días) son cortes seguidos: no falta ninguno.
   //   falta 'cierre'       los dos cortes son de meses distintos y el anterior no es el cierre de su mes
+  const MAX_DIAS_SEMANA = 10;
   function semanaDelCorte(indice, fecha) {
     const por = new Map();
     for (const x of indice || []) if (x && partes(x.fecha) && !por.has(x.fecha)) por.set(x.fecha, x);
@@ -490,7 +492,7 @@
     const mismo = partes(fecha).y === partes(anterior).y;
     const base = { anterior, dias,
                    etq: (mismo ? diaMes(anterior) : fechaCorta(anterior)) + ' → ' + fechaCorta(fecha) + ' (' + dias + (dias === 1 ? ' día)' : ' días)') };
-    if (semana(fecha) - semana(anterior) > 1) {
+    if (semana(fecha) - semana(anterior) > 1 && dias > MAX_DIAS_SEMANA) {
       return sin('hueco', 'El corte anterior que hay en el historial es el del ' + fechaCorta(anterior) + ', ' + dias + ' días antes del '
         + fechaCorta(fecha) + ': falta al menos un corte semanal de en medio.', base);
     }
