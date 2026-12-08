@@ -4,7 +4,8 @@
 #   tools/verificar.sh rapido      Pruebas (node + python). ~1 s. Se corre en cada cambio.
 #   tools/verificar.sh completo    Rápido + la página local abierta de verdad: todos los cortes del historial,
 #                                  Compras, Ventas y Mi red, contra los archivos del portal; mismas cifras que la
-#                                  foto de referencia; y la copia de core.js contra la del repo de Compras.
+#                                  foto de referencia; la copia de core.js contra la del repo de Compras; el HTML
+#                                  sin internet de la tarjeta; y el cuadre con las páginas de Compras y HyCite.
 #   tools/verificar.sh publicado   Lo mismo que completo, leyendo el link publicado. Después de publicar.
 #   tools/verificar.sh referencia  Toma la foto de la página publicada y la guarda como referencia.
 #   tools/verificar.sh preparar    Instala Playwright en pruebas/.venv (solo para los niveles que abren la página).
@@ -127,6 +128,28 @@ if [ -f tools/verificar/core_igual.py ]; then
   salida="$(/usr/bin/python3 -I tools/verificar/core_igual.py --publicado 2>&1)"; paso "$salida" $?
 else
   nota "Todavía no hay copia de core.js en este repo."
+fi
+
+nota ""; nota "## 6. HTML sin internet (el archivo que va en la tarjeta de la app)"
+if [ -n "${PY:-}" ]; then
+  salida="$("$PY" tools/verificar/sin_internet.py "$URL" "$EVID" 2>&1)"; paso "$salida" $?
+else
+  nota "AVISO · no hay Playwright: no revisé el HTML sin internet"; AVISOS=1
+fi
+
+# El cuadre entre páginas vive en el repo de Compras (tools/verificar/cuadre_pantallas.py): aquí se le da la foto de
+# esta corrida y lo último que su verificación leyó de Compras y del Reporte HyCite. Si no está ese clon, avisa.
+nota ""; nota "## 7. Cuadre entre páginas: CHASEP interno, Compras y Reporte HyCite"
+CLON_COMPRAS="${VERIFICAR_CLON_COMPRAS:-$HOME/dashboards-chasep}"
+if [ -f "$CLON_COMPRAS/tools/verificar/cuadre_pantallas.py" ] && [ -f "$EVID/foto.json" ]; then
+  P_COMPRAS="$(ls -t "$CLON_COMPRAS"/pruebas/evidencia/*/pantalla.json 2>/dev/null | head -1)"
+  P_HYCITE="$(ls -t "$CLON_COMPRAS"/pruebas/evidencia/*/pantalla-hycite.json 2>/dev/null | head -1)"
+  nota "- Compras: ${P_COMPRAS:-sin lectura} · Reporte HyCite: ${P_HYCITE:-sin lectura}"
+  salida="$(/usr/bin/python3 -I "$CLON_COMPRAS/tools/verificar/cuadre_pantallas.py" --compras "${P_COMPRAS:-no-hay}" --hycite "${P_HYCITE:-no-hay}" --interno "$EVID/foto.json" 2>&1)"; rc=$?
+  paso "$salida" $rc
+  printf '%s' "$salida" | grep -q 'VERDE CON AVISOS' && AVISOS=1
+else
+  nota "AVISO · no encontré el clon de Compras ($CLON_COMPRAS) o la foto de esta corrida: no hubo cuadre entre páginas"; AVISOS=1
 fi
 
 nota ""; nota "## Resultado"
