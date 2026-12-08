@@ -41,6 +41,14 @@ Dashboard: https://rp13588-eng.github.io/hycite-reportes/
 7. WhatsApp (siempre, semanal y cierre): dos mensajes de texto al grupo "Reporte crecimiento Hycite" (120363431292937289@g.us): (a) compras y ventas USD mes/año vs año anterior + subterritorios >10% abajo + link; (b) bonos (último y estimado) y saldo del fondo NL en MXN. Revisar antes que no se haya enviado ya ese corte.
    Entrega del PDF: device_commit_files a `~/Downloads/Hycite/<carpeta del corte>/`, copiar con osascript a `~/.local/share/whatsapp-mcp/outbox/` y send_file al chat propio de Alejandro (12108151417@s.whatsapp.net) con el resumen como caption. Solo a Alejandro.
 
+## Un corte viejo que faltó en el historial
+Solo cuando Alejandro lo pida, y con los archivos que se bajaron ese día (carpeta `~/Downloads/Hycite/<carpeta>`):
+`python3 -I scripts/build_data.py --dir <carpeta> --fecha <AAAA-MM-DD> --tipo semanal|cierre --solo-historial`
+- Deja el corte en `data/historial/<fecha>.json` y en `data/historial/index.json`. No toca `data/latest.json` ni
+  `out/privado.json`, que son del corte vigente. Si la fecha no es anterior a la del corte vigente, se detiene sin escribir.
+- No se corre `parse_bonos.py` ni `pdf_reporte.py` para ese corte.
+- La estructura (subterritorio, compañía) es la de la hoja de hoy, como en cualquier corte que se vuelve a armar.
+
 ## Dashboard
 - Descargar (botón arriba): el usuario escoge secciones de la pestaña actual → imagen para WhatsApp (1080 px, una por sección; en el celular abre compartir) o PDF carta. Respeta los filtros puestos.
 - Bonos y Fondo: "Comparativo de años" en año total (año completo y mismo tramo ene–mes) o mes por mes (últimos 4 años).
