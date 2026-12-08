@@ -8,9 +8,12 @@ Entrada: carpeta con los JSON extraídos del portal distributors.hycite.com
   hycite_bonos.json  hycite_bono_estimado.json  hycite_fondo_nl.json
 
 Uso:
-  python3 -I scripts/build_data.py --dir <carpeta> --fecha AAAA-MM-DD [--tipo semanal|cierre]
+  python3 -I scripts/build_data.py --dir <carpeta> --fecha AAAA-MM-DD [--tipo semanal|cierre] [--solo-historial]
+
+--solo-historial: para un corte viejo que faltaba. Lo deja en data/historial/ y en el índice,
+sin pisar data/latest.json ni out/privado.json, que son del corte vigente.
 """
-import argparse, json, os, shutil, sys
+import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime
 
@@ -33,12 +36,49 @@ def money(js, campo="USD"):
         return 0.0
 
 
-def main():
+def argumentos():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True)
     ap.add_argument("--fecha", required=True)
     ap.add_argument("--tipo", default="semanal")
-    a = ap.parse_args()
+    ap.add_argument("--solo-historial", action="store_true",
+                    help="corte viejo que faltaba: entra al historial sin pisar el corte vigente (data/latest.json)")
+    return ap
+
+
+def revisar_solo_historial(root, fecha):
+    """--solo-historial es solo para un corte anterior al vigente; si no, se detiene antes de escribir nada."""
+    dst = os.path.join(root, "data", "latest.json")
+    if not os.path.exists(dst):
+        raise SystemExit("--solo-historial: no hay data/latest.json. El primer corte se arma sin --solo-historial.")
+    vigente = json.load(open(dst, encoding="utf-8")).get("fecha_corte") or ""
+    if fecha >= vigente:
+        raise SystemExit(f"--solo-historial: el corte {fecha} no es anterior al vigente ({vigente}). Ármalo sin --solo-historial.")
+
+
+def guardar(out, root, fecha, tipo, solo_historial=False):
+    """Escribe el corte: en data/latest.json (salvo solo_historial), en data/historial/<fecha>.json y en el índice."""
+    if solo_historial:
+        revisar_solo_historial(root, fecha)
+    hist = os.path.join(root, "data", "historial")
+    os.makedirs(hist, exist_ok=True)
+    texto = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    dst = os.path.join(hist, f"{fecha}.json")
+    destinos = [dst] if solo_historial else [os.path.join(root, "data", "latest.json"), dst]
+    for d in destinos:
+        with open(d, "w") as f:
+            f.write(texto)
+    idx_p = os.path.join(hist, "index.json")
+    idx = json.load(open(idx_p)) if os.path.exists(idx_p) else []
+    idx = [x for x in idx if x["fecha"] != fecha] + [{"fecha": fecha, "tipo": tipo}]
+    json.dump(sorted(idx, key=lambda x: x["fecha"], reverse=True), open(idx_p, "w"), ensure_ascii=False, indent=1)
+    return destinos[0]
+
+
+def main():
+    a = argumentos().parse_args()
+    if a.solo_historial:
+        revisar_solo_historial(ROOT, a.fecha)
 
 
     dist, padre = {}, {}
@@ -168,17 +208,11 @@ def main():
     import cripto
     PRIV = ("bonos", "bono_estimado", "fondo", "fondo_reembolsos", "fondo_cancelaciones")
     priv = {k: out.pop(k) for k in PRIV if k in out}
-    os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
-    json.dump(priv, open(os.path.join(ROOT, "out", "privado.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    if not a.solo_historial:                        # out/privado.json es del corte vigente (lo usan pdf_reporte.py y parse_bonos.py)
+        os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
+        json.dump(priv, open(os.path.join(ROOT, "out", "privado.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     out["privado"] = cripto.cifrar(priv)
-    os.makedirs(os.path.join(ROOT, "data", "historial"), exist_ok=True)
-    dst = os.path.join(ROOT, "data", "latest.json")
-    json.dump(out, open(dst, "w"), ensure_ascii=False, separators=(",", ":"))
-    shutil.copy(dst, os.path.join(ROOT, "data", "historial", f"{a.fecha}.json"))
-    idx_p = os.path.join(ROOT, "data", "historial", "index.json")
-    idx = json.load(open(idx_p)) if os.path.exists(idx_p) else []
-    idx = [x for x in idx if x["fecha"] != a.fecha] + [{"fecha": a.fecha, "tipo": a.tipo}]
-    json.dump(sorted(idx, key=lambda x: x["fecha"], reverse=True), open(idx_p, "w"), ensure_ascii=False, indent=1)
+    dst = guardar(out, ROOT, a.fecha, a.tipo, a.solo_historial)
     from collections import Counter
     print("Estados:", Counter(v["est"] for v in dist.values()), "| sin subterritorio:", [i for i, v in dist.items() if not v["s"]])
     print("Avisos:", out["errores"] or "ninguno")
