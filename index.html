@@ -14,8 +14,8 @@
 :root{
   --bg:#E9EDF3; --panel:#FFFFFF; --band:#0E2350; --brand:#1E5EFF; --y25:#C3CBD8; --bad:#E2552F;
   --navy:#0E2350; --blue:#1E5EFF; --tint:#EEF3FF;
-  --page:#FFFFFF; --ink:#0F1B33; --ink2:#5B6880; --line:#D9DFE8; --line2:#E8ECF2;
-  --verde:#1E9E6A; --verdebg:#E4F4EC; --amb:#E8A317; --ambar:#9A6A00; --ambarbg:#FDF3DC; --rojo:#E2552F; --rojobg:#FDEBE5;
+  --page:#FFFFFF; --ink:#0F1B33; --ink2:#3E4A62; --line:#D9DFE8; --line2:#E8ECF2;
+  --plata:#C3CBD8; --platabg:#EEF1F5; --platabd:#7C889C; --rojo:#E2552F; --rojobg:#FDEBE5;   /* semáforo: azul / plateado / rojo — nunca dorado ni verde */
   --goodbg:#E6EDFF; --chip:#E9EDF3; --hover:#F3F6FB;
   /* series: año actual azul, anterior plateado */
   --s1:#1E5EFF; --s2:#C3CBD8; --s3:#8FB2FF; --s4:#9AA6BA; --s5:#5B6880; --s6:#0E2350; --s7:#B8C9F5; --grid:#EEF1F5;
@@ -86,9 +86,9 @@ main{padding-top:8px}
 .contexto b{font-weight:700;color:#fff;font-family:var(--num);font-weight:500}
 .contexto .up{color:#8FB2FF}.contexto .down{color:#FFB39C}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font:600 13px var(--num);white-space:nowrap}
-.pill.verde{background:var(--verdebg);color:var(--verde)}.pill.ambar{background:var(--ambarbg);color:var(--ambar)}.pill.rojo{background:var(--rojobg);color:var(--rojo)}.pill.nuevo{background:var(--goodbg);color:var(--brand)}
+.pill.azul{background:var(--goodbg);color:var(--brand)}.pill.plata{background:var(--platabg);color:var(--ink2)}.pill.rojo{background:var(--rojobg);color:var(--rojo)}.pill.nuevo{background:var(--chip);color:var(--ink2)}
 .hero .pill{background:rgba(255,255,255,.12)}
-.hero .pill.verde{color:#7FD8B0}.hero .pill.ambar{color:#F5C45E}.hero .pill.rojo{color:#FFB39C}.hero .pill.nuevo{color:#8FB2FF}
+.hero .pill.azul{color:#8FB2FF}.hero .pill.plata{color:#DCE5F7}.hero .pill.rojo{color:#FFB39C}.hero .pill.nuevo{color:#C8D4EE}
 .datos{display:contents}
 .datos>span{flex:1 1 0;min-width:0;background:var(--panel);border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;justify-content:center;gap:6px;font-size:12.5px;color:var(--ink2);box-shadow:0 1px 2px rgba(15,27,51,.04)}
 .datos b{font-family:var(--num);font-weight:500;font-size:clamp(22px,2.2vw,28px);line-height:1.05;color:var(--brand);white-space:nowrap}
@@ -105,10 +105,10 @@ main{padding-top:8px}
 .luz .nom::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);flex:none;order:-1}
 .luz .nom{justify-content:flex-start}
 .luz .nom span{font-weight:600;font-size:10.5px;color:var(--ink2);letter-spacing:.04em;margin-left:auto}
-.luz.verde .nom::before{background:var(--verde)}.luz.ambar .nom::before{background:var(--amb)}.luz.rojo .nom::before{background:var(--rojo)}.luz.nuevo .nom::before{background:var(--brand)}
+.luz.azul .nom::before{background:var(--brand)}.luz.plata .nom::before{background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)}.luz.rojo .nom::before{background:var(--rojo)}.luz.nuevo .nom::before{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink2)}
 .luz .val{font-family:var(--num);font-size:24px;font-weight:500;color:var(--brand);white-space:nowrap;line-height:1.15;margin-top:2px}
 .luz .var{align-self:flex-start;font:600 12.5px var(--num);padding:2px 9px;border-radius:999px;white-space:nowrap}
-.luz.verde .var{color:var(--verde);background:var(--verdebg)}.luz.ambar .var{color:var(--ambar);background:var(--ambarbg)}.luz.rojo .var{color:var(--rojo);background:var(--rojobg)}.luz.nuevo .var{color:var(--brand);background:var(--goodbg)}
+.luz.azul .var{color:var(--brand);background:var(--goodbg)}.luz.plata .var{color:var(--ink2);background:var(--platabg)}.luz.rojo .var{color:var(--rojo);background:var(--rojobg)}.luz.nuevo .var{color:var(--ink2);background:var(--chip)}
 .luz .ant{font-size:11.5px;color:var(--ink2)}
 .claves{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:10px;padding-left:4px}
 .claves i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
@@ -140,7 +140,7 @@ td span.up,td span.down{display:inline-block;font:600 12.5px var(--num);padding:
 td span.up{background:var(--goodbg)}td span.down{background:var(--rojobg)}
 td span.up:has(.tag){background:none;padding:0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
-.dot.verde{background:var(--verde)}.dot.ambar{background:var(--amb)}.dot.rojo{background:var(--rojo)}.dot.nuevo{background:var(--brand)}
+.dot.azul{background:var(--brand)}.dot.plata{background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)}.dot.rojo{background:var(--rojo)}.dot.nuevo{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink2)}
 .bar{display:inline-block;height:6px;border-radius:3px;background:var(--brand);vertical-align:middle}
 .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:1px 7px;border-radius:999px;margin-left:6px;background:var(--chip);color:var(--ink2)}
 .tag.nuevo{color:var(--brand);background:var(--goodbg)}
@@ -191,8 +191,8 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
 #exp{position:fixed;left:-99999px;top:0;background:#E9EDF3;color:#0F1B33;width:1080px;padding:40px 44px 34px;font:16px/1.45 var(--font)}
 #exp .xh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:8px;margin-bottom:4px}
 #exp .xh b{display:block;font-family:var(--num);font-size:30px;color:#0F1B33;font-weight:600;line-height:1.1}
-#exp .xh span{font-size:14px;color:#5B6880}
-#exp .xf{margin-top:20px;padding-top:12px;border-top:1px solid #D9DFE8;font-size:13px;color:#5B6880;display:flex;justify-content:space-between}
+#exp .xh span{font-size:14px;color:#3E4A62}
+#exp .xf{margin-top:20px;padding-top:12px;border-top:1px solid #D9DFE8;font-size:13px;color:#3E4A62;display:flex;justify-content:space-between}
 #exp .tbl{max-height:none!important;overflow:visible!important}
 #exp section.blk{margin-top:14px}
 #exp img.ch{width:100%;display:block}
@@ -259,7 +259,7 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
     <div class="campo" id="cTipo"><label>Compras</label><div class="seg" id="segTipo" role="group" aria-label="Tipo de compra"><button data-v="M" aria-pressed="false">Solo mercancía</button><button data-v="MP" aria-pressed="true">Con premiums</button></div></div>
     <div class="campo"><label for="fSub">Subterritorio</label><select class="f" id="fSub"></select></div>
     <div class="campo" id="cComp"><label for="fComp">Compañía</label><select class="f" id="fComp"></select></div>
-    <div class="campo"><label for="fPrem">Premier</label><select class="f" id="fPrem"><option value="">CHASEP + MEJAB</option><option value="CHASEP">CHASEP</option><option value="MEJAB">MEJAB</option></select></div>
+    <div class="campo"><label for="fPrem">Red</label><select class="f" id="fPrem"><option value="">CHASEP Global</option><option value="CHASEP">CHASEP</option><option value="MEJAB">MEJAB</option></select></div>
     <div class="campo" id="cSuc"><label for="fSuc">Sucursal</label><select class="f" id="fSuc"></select></div>
     <button class="limpiar" id="limpiar">Quitar filtros</button>
   </div>
@@ -396,11 +396,11 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
 <div id="exp" aria-hidden="true"></div>
 
 <script>
-Chart.defaults.font.family="'Plus Jakarta Sans',system-ui,sans-serif";Chart.defaults.font.size=12;Chart.defaults.color='#5B6880';
+Chart.defaults.font.family="'Plus Jakarta Sans',system-ui,sans-serif";Chart.defaults.font.size=12;Chart.defaults.color='#3E4A62';
 Object.assign(Chart.defaults.plugins.tooltip,{backgroundColor:'#0F1B33',cornerRadius:10,padding:10,titleFont:{weight:'700'},bodyFont:{family:"'Outfit',system-ui,sans-serif"},boxPadding:4});
 // Diseño F: etiqueta de valor encima de cada barra (solo barras sin apilar y con ancho suficiente)
 Chart.register({id:'valTop',afterDatasetsDraw(ch){if(ch.config.type!=='bar'||ch.options.scales?.y?.stacked)return;const x=ch.ctx;x.save();x.font="500 10px 'Outfit',system-ui,sans-serif";x.textAlign='center';x.textBaseline='bottom';
-  ch.data.datasets.forEach((d,i)=>{const m=ch.getDatasetMeta(i);if(m.hidden)return;m.data.forEach((el,j)=>{const v=d.data[j];if(v==null||!v||el.width<20)return;const bc=String(d.backgroundColor).toUpperCase();x.fillStyle=['#1E5EFF','#0E2350'].includes(bc)?bc:'#5B6880';x.fillText(corto(v),el.x,v<0?el.y+12:el.y-3)})});x.restore()}});
+  ch.data.datasets.forEach((d,i)=>{const m=ch.getDatasetMeta(i);if(m.hidden)return;m.data.forEach((el,j)=>{const v=d.data[j];if(v==null||!v||el.width<20)return;const bc=String(d.backgroundColor).toUpperCase();x.fillStyle=['#1E5EFF','#0E2350'].includes(bc)?bc:'#3E4A62';x.fillText(corto(v),el.x,v<0?el.y+12:el.y-3)})});x.restore()}});
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const MESL=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const CONC={'Purchase Discount':['Purchase Discount','--c1'],'Elite Bonus':['Elite Bonus','--c2'],'Leadership Bonus':['Leadership Bonus','--c3'],'Finance Charge Rebate':['Finance Charge Rebate','--c4'],'Price Level Rebate':['Price Level Rebate','--c5'],'Territory Director Premium Rebate':['TD Premium Rebate','--c6'],'Recruiter Bonus':['Recruiter Bonus','--c7']};
@@ -411,9 +411,9 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 // Base común (assets/core.js, copia de la del dashboard de Compras): redes, filtros, periodos, semáforo y formato.
 const Core=window.ComprasCore;
 const usd=Core.usd, pct=Core.variacion;
-const SEM_CLASE={azul:'verde',plata:'ambar',rojo:'rojo',sinbase:'nuevo'};
+const SEM_CLASE={azul:'azul',plata:'plata',rojo:'rojo',sinbase:'nuevo'};
 const luz=(a,b)=>SEM_CLASE[Core.semaforo(a,b)];
-const LUZT={verde:'Arriba del año pasado',ambar:'Hasta 10% abajo',rojo:'Más de 10% abajo',nuevo:'Sin año pasado'};
+const LUZT={azul:'Arriba del año pasado',plata:'Hasta 10% abajo',rojo:'Más de 10% abajo',nuevo:'Sin año pasado'};
 const fpt=p=>Core.pctTexto(p,'Nuevo');
 const fp=p=>`<span class="${p===null?'':p>=0?'up':'down'}">${p===null?'<span class="tag nuevo">Nuevo</span>':fpt(p)}</span>`;
 const perL=p=>{p=String(p);return MESL[+p.slice(4,6)-1]+' '+p.slice(0,4)};
@@ -525,7 +525,7 @@ function renderCV(){
     <p class="contexto">${que} de ${P.act} (${P.hasta})${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${usd(B)}</b> de ${P.ant}.</p></div>
     <div class="datos"><span><b class="${A-B<0?'neg':''}">${(A-B>=0?'+':'')+usd(A-B)}</b> de diferencia</span><span><b>${act} de ${nVig}</b> distribuidores con actividad</span><span><b>${usd(AC.promedio)}</b> promedio por activo</span></div></div>
     <div class="semaforo">${subs.map(s=>{const l=luz(s.act,s.ant),si=D.subterritorios[s.k]||{};return `<button class="luz ${l}" data-sub="${s.k}" aria-pressed="${st.sub===s.k}" title="${LUZT[l]}"><span class="nom">${s.k}<span>${si.nivel||''}</span></span><span class="val">${usd(s.act)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${fpt(s.p)}</span><span class="ant">${usd(s.ant)} año pasado · ${s.a}/${s.n} activos</span></button>`}).join('')}</div>
-    <div class="claves"><span><i style="background:var(--verde)"></i>Arriba del año pasado</span><span><i style="background:var(--amb)"></i>Hasta 10% abajo</span><span><i style="background:var(--rojo)"></i>Más de 10% abajo</span><span>Toca un subterritorio para filtrar</span></div>`;
+    <div class="claves"><span><i style="background:var(--brand)"></i>Arriba del año pasado</span><span><i style="background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)"></i>Hasta 10% abajo</span><span><i style="background:var(--rojo)"></i>Más de 10% abajo</span><span>Toca un subterritorio para filtrar</span></div>`;
   document.querySelectorAll('.luz').forEach(b=>b.onclick=()=>{st.sub=st.sub===b.dataset.sub?'':b.dataset.sub;$('fSub').value=st.sub;llenarComp();render()});
   if(rep==='ventas'&&(D.errores||[]).length)$('avisos').innerHTML=`<div class="aviso"><b>Revisar:</b> ${D.errores.map(esc).join(' · ')}</div>`;
   else if((D.errores||[]).some(e=>e.startsWith('Compraron')))$('avisos').innerHTML=`<div class="aviso">${esc(D.errores.find(e=>e.startsWith('Compraron')))}</div>`;
@@ -678,8 +678,8 @@ function renderRed(){
     <p class="contexto">En ${Object.keys(D.subterritorios).length} subterritorios y ${Object.keys(D.companias).length} compañías, según tu hoja. Montos: compras con premiums en USD, año y mes a la fecha.</p></div></div>`;
   let h='';
   if(st.red==='hoja'){
-    $('redNota').textContent='Premier → subterritorio → compañía → distribuidor';
-    const prem={};Object.entries(DD).forEach(([i,d])=>{if(!ok(i)||d.est==='baja'&&!tot[i])return;const p=d.pr||'Sin premier',s=d.s||'—';prem[p]=prem[p]||{};prem[p][s]=prem[p][s]||{};(prem[p][s][d.c]=prem[p][s][d.c]||[]).push(i)});
+    $('redNota').textContent='Red → subterritorio → compañía → distribuidor';
+    const prem={};Object.entries(DD).forEach(([i,d])=>{if(!ok(i)||d.est==='baja'&&!tot[i])return;const p=d.pr||'Sin red',s=d.s||'—';prem[p]=prem[p]||{};prem[p][s]=prem[p][s]||{};(prem[p][s][d.c]=prem[p][s][d.c]||[]).push(i)});
     const sum=ids=>[ids.reduce((s,i)=>s+(tot[i]||0),0),ids.reduce((s,i)=>s+(mtd[i]||0),0)];
     for(const [p,subs] of Object.entries(prem).sort()){const pid=Object.values(subs).flatMap(c=>Object.values(c).flat());const [pa,pm]=sum(pid);
       h+=`<details open class="lvl0"><summary><span class="nm">${p}</span><span class="meta">${Object.keys(subs).length} subterritorios</span>${fv(pa,pm)}</summary>`;
