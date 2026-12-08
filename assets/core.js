@@ -61,11 +61,14 @@
     const rojo = num(cfg && cfg.rojo, SEMAFORO_BASE.rojo);
     return { azul, rojo: Math.min(rojo, azul) };
   }
-  function semaforo(a, b, cfg) {
-    if (!TIENE_BASE(b)) return 'sinbase';
+  // Color de un porcentaje ya calculado (null = sin base).
+  function semaforoPct(pct, cfg) {
+    if (pct === null || pct === undefined || !Number.isFinite(pct)) return 'sinbase';
     const c = normalizarSemaforo(cfg);
-    const pct = (a - b) / b * 100;
     return pct >= c.azul ? 'azul' : pct < c.rojo ? 'rojo' : 'plata';
+  }
+  function semaforo(a, b, cfg) {
+    return TIENE_BASE(b) ? semaforoPct((a - b) / b * 100, cfg) : 'sinbase';
   }
   function conteoSemaforo(items, cfg) {
     const c = normalizarSemaforo(cfg);
@@ -747,5 +750,5 @@
            clasificar, mesesDisponibles, rangoMeses, etiquetaMeses, periodoPortal, semanas, validarPortal, fechaCorta, diaMes,
            SEMAFORO_BASE, COLORES_SEM, normalizarSemaforo, semaforo, conteoSemaforo, elementos, ranking,
            periodoPrevio, contraAnterior,
-           actividad, conConcepto, usd, usdCorto, pctTexto, variacion, HYCITE, filasHycite, redHycite };
+           actividad, conConcepto, usd, usdCorto, pctTexto, variacion, semaforoPct, HYCITE, filasHycite, redHycite };
 });
