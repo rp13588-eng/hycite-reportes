@@ -465,6 +465,43 @@
     return out;
   }
 
+  // La semana de UN corte (CHASEP interno): ese corte menos el corte anterior del historial. A diferencia de
+  // semanas(), dice cuándo esa resta no es una semana porque falta un corte de en medio; ahí no se calcula nada.
+  // indice = [{ fecha, tipo: 'semanal' | 'cierre' }]. Devuelve { actual, anterior, dias, etq, falta, motivo }:
+  //   falta ''             se puede armar
+  //   falta 'no_esta'      el corte no está en el historial
+  //   falta 'sin_anterior' no hay un corte más atrás
+  //   falta 'hueco'        entre los dos hay al menos una semana (de lunes a domingo) sin corte
+  //   falta 'cierre'       los dos cortes son de meses distintos y el anterior no es el cierre de su mes
+  function semanaDelCorte(indice, fecha) {
+    const por = new Map();
+    for (const x of indice || []) if (x && partes(x.fecha) && !por.has(x.fecha)) por.set(x.fecha, x);
+    const fechas = [...por.keys()].sort();
+    const i = fechas.indexOf(fecha);
+    const sin = (falta, motivo, extra) => ({ actual: fecha, anterior: '', dias: 0, etq: '', ...extra, falta, motivo });
+    if (i < 0) return sin('no_esta', 'El corte del ' + fechaCorta(fecha) + ' no está en el historial.');
+    if (i === 0) return sin('sin_anterior', 'No hay un corte anterior al del ' + fechaCorta(fecha) + ' en el historial.');
+    const anterior = fechas[i - 1];
+    const dia = f => Math.round(Date.parse(f) / 864e5);
+    const semana = f => Math.floor((dia(f) + 3) / 7);   // semanas de lunes a domingo (el 1-ene-1970 fue jueves)
+    // Mes al que llegan los datos del corte: el cierre se saca el día 1 y trae el mes que acaba de cerrar
+    const mesDatos = f => { const p = partes(f), n = p.y * 12 + p.m - 1 - (por.get(f).tipo === 'cierre' ? 1 : 0); return { y: Math.floor(n / 12), m: n % 12 + 1, n }; };
+    const dias = dia(fecha) - dia(anterior);
+    const mismo = partes(fecha).y === partes(anterior).y;
+    const base = { anterior, dias,
+                   etq: (mismo ? diaMes(anterior) : fechaCorta(anterior)) + ' → ' + fechaCorta(fecha) + ' (' + dias + (dias === 1 ? ' día)' : ' días)') };
+    if (semana(fecha) - semana(anterior) > 1) {
+      return sin('hueco', 'El corte anterior que hay en el historial es el del ' + fechaCorta(anterior) + ', ' + dias + ' días antes del '
+        + fechaCorta(fecha) + ': falta al menos un corte semanal de en medio.', base);
+    }
+    const ma = mesDatos(anterior);
+    if (ma.n !== mesDatos(fecha).n && por.get(anterior).tipo !== 'cierre') {
+      return sin('cierre', 'Entre el corte del ' + fechaCorta(anterior) + ' y el del ' + fechaCorta(fecha) + ' falta el cierre de '
+        + MESES[ma.m - 1] + ' ' + ma.y + '.', base);
+    }
+    return { actual: fecha, ...base, falta: '', motivo: '' };
+  }
+
   // ---- Comparar contra el periodo anterior (en vez del año pasado)
   // Meses del tramo inmediatamente anterior, del mismo largo: de nov → [oct]; de oct-nov → [ago, sep].
   // null si los meses elegidos no van seguidos, si incluyen el mes en curso (parcial) o si el corte no trae
@@ -770,6 +807,6 @@
            agrupar, agruparConGrupo, etiquetaGrupo, grupoActivo,
            clasificar, mesesDisponibles, rangoMeses, etiquetaMeses, periodoPortal, semanas, validarPortal, fechaCorta, diaMes,
            SEMAFORO_BASE, COLORES_SEM, normalizarSemaforo, semaforo, conteoSemaforo, elementos, ranking,
-           periodoPrevio, contraAnterior,
+           periodoPrevio, contraAnterior, semanaDelCorte,
            actividad, conConcepto, usd, usdCorto, pctTexto, variacion, semaforoPct, HYCITE, filasHycite, redHycite };
 });

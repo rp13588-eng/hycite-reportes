@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="assets/core.js?v=20261208"></script>
+<script src="assets/core.js?v=20261208d"></script>
 <style>
 /* Diseño F · Mosaico (30-nov-2026): fondo plata claro, paneles blancos redondeados, héroe navy, números Outfit en azul CHASEP */
 :root{
@@ -59,6 +59,7 @@ input.f{padding:8px 14px}
 .seg button:hover{background:var(--hover)}
 .seg button[aria-pressed="true"]{background:var(--band);color:#fff}
 .limpiar{align-self:flex-end;border:1px solid var(--line);background:var(--panel);color:var(--brand);font-weight:600;font-size:13px;cursor:pointer;padding:7px 14px;border-radius:999px}
+.filtros.suelto{position:static}
 .toggleF{display:none}
 @media (max-width:700px){
   .filtros{position:static}
@@ -67,12 +68,63 @@ input.f{padding:8px 14px}
   .filtros .cuerpo{display:none;width:100%}
   .filtros.abierto .cuerpo{display:flex;flex-wrap:wrap;gap:8px}
   .f{min-width:0;max-width:none;width:100%}
+  select.f{text-overflow:ellipsis}
+  #cMes{width:calc(55% - 4px)}#cContra{width:calc(45% - 4px)}
+  #cMes select.f,#cContra select.f{font-size:13px;padding-left:10px;padding-right:6px}
   .campo{width:calc(50% - 4px)}
   #cTipo{width:100%}
   #cTipo .seg{display:flex}#cTipo .seg button{flex:1}
   .filtros:not(.abierto) .fbox{background:none;padding:0;box-shadow:none}
 }
 .cuerpo{display:contents}
+[hidden]{display:none!important}
+/* Periodo y filtros como en Compras: varios meses, selección múltiple, link de la vista, PDF y vistas guardadas */
+.lbl{font-size:11.5px;color:var(--ink2);font-weight:600;padding-left:4px}
+.meses{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:36px}
+.mes-pill{border:1px solid var(--line);border-radius:999px;padding:6px 11px;font:600 12.5px var(--font);color:var(--ink);background:var(--panel);cursor:pointer;white-space:nowrap}
+.mes-pill:hover{background:var(--hover)}
+.mes-pill[aria-pressed="true"]{background:var(--band);border-color:var(--band);color:#fff}
+.ms{position:relative}
+.ms-btn{display:block;width:100%;min-width:130px;max-width:210px;text-align:left;border:1px solid var(--line);border-radius:999px;padding:7px 30px 7px 12px;font-size:13.5px;font-weight:500;color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%233E4A62' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center}
+.ms.on .ms-btn{background-color:var(--tint);color:var(--brand);border-color:var(--brand);font-weight:600}
+.ms-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:max-content;min-width:100%;max-width:min(340px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(15,27,51,.16);padding:10px}
+.ms-pop.right{left:auto;right:0}
+.ms-pop .ms-q{width:100%;max-width:none;margin-bottom:8px}
+.ms-acts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;font-size:12px;color:var(--ink2)}
+.ms-acts button{border:0;background:none;color:var(--brand);font:600 12.5px var(--font);cursor:pointer;padding:4px 2px}
+.ms-list{max-height:280px;overflow:auto;display:flex;flex-direction:column}
+.ms-opt{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;font-size:13.5px;font-weight:500;color:var(--ink);cursor:pointer}
+.ms-opt:hover{background:var(--hover)}
+.ms-opt input{accent-color:var(--brand);width:16px;height:16px;flex:none;margin:0}
+.ms-opt .t{flex:1;min-width:0}
+.ms-opt .c{font:500 12px var(--num);color:var(--ink2)}
+.ms-vacio{padding:10px 8px;font-size:13px;color:var(--ink2)}
+.compartir{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-end}
+.compartir .btn{font-size:13px;padding:7px 14px}
+.chips{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:0;background:var(--tint);color:var(--band);font:600 12.5px var(--font);border-radius:999px;padding:5px 11px;cursor:pointer;text-align:left}
+.chip span{color:var(--ink2);font-weight:500;margin-right:5px}
+.chip::after{content:"×";margin-left:7px;font-weight:700}
+.chip:hover{background:var(--band);color:#fff}
+.chip:hover span{color:#C8D4EE}
+.nota{flex:1 1 100%;margin:0;font-size:12px;color:var(--ink2)}
+.nota.aviso{color:var(--bad);font-weight:600;font-size:12px;background:none;padding:0;margin:0;border-radius:0}
+.enlace{border:0;background:none;padding:0 2px;font:700 12px var(--font);color:var(--brand);text-decoration:underline;cursor:pointer}
+.vistas-caja,.vistas-sync{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;padding-top:12px}
+.vistas-caja{border-top:1px solid var(--line)}
+.vistas-sync{border-top:1px dashed var(--line)}
+.vistas-caja .campo{flex:0 1 230px}
+.vistas-caja .f{max-width:none;width:100%}
+.vistas-sync code{font:700 14px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);letter-spacing:.04em;user-select:all}
+@media (max-width:700px){
+  .ms-btn{min-width:0;max-width:none}
+  .ms-pop{max-width:calc(100vw - 56px)}
+  .ms-opt{padding:10px 8px}
+  .campo.ancho,.compartir,.vistas-caja .campo{width:100%;flex:1 1 100%}
+  .compartir .btn,.vistas-caja .btn{flex:1 1 auto;min-height:40px}
+  .limpiar{flex:1 1 100%;min-height:40px}
+}
 
 /* Resumen: KPIs tipo mosaico */
 main{padding-top:8px}
@@ -105,13 +157,44 @@ main{padding-top:8px}
 .luz .nom::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line);flex:none;order:-1}
 .luz .nom{justify-content:flex-start}
 .luz .nom span{font-weight:600;font-size:10.5px;color:var(--ink2);letter-spacing:.04em;margin-left:auto}
-.luz.azul .nom::before{background:var(--brand)}.luz.plata .nom::before{background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)}.luz.rojo .nom::before{background:var(--rojo)}.luz.nuevo .nom::before{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink2)}
+.luz.azul .nom::before{background:var(--brand)}.luz.plata .nom::before{background:var(--plata);border:1.5px solid var(--platabd);box-sizing:border-box}.luz.rojo .nom::before{background:var(--rojo)}.luz.nuevo .nom::before{background:#fff;border:1.5px solid var(--ink2);box-sizing:border-box}
 .luz .val{font-family:var(--num);font-size:24px;font-weight:500;color:var(--brand);white-space:nowrap;line-height:1.15;margin-top:2px}
 .luz .var{align-self:flex-start;font:600 12.5px var(--num);padding:2px 9px;border-radius:999px;white-space:nowrap}
 .luz.azul .var{color:var(--brand);background:var(--goodbg)}.luz.plata .var{color:var(--ink2);background:var(--platabg)}.luz.rojo .var{color:var(--rojo);background:var(--rojobg)}.luz.nuevo .var{color:var(--ink2);background:var(--chip)}
 .luz .ant{font-size:11.5px;color:var(--ink2)}
 .claves{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:10px;padding-left:4px}
 .claves i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+
+/* Rankings y alertas (como en Compras): semáforo azul / plateado / rojo con umbrales ajustables — nunca dorado ni verde */
+.cardhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.cardhead .sub{margin-bottom:0}
+.cardtools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.cardtools select{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font:600 12.5px var(--font);background:var(--panel);color:var(--ink);margin-left:4px}
+.semrow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-bottom:10px}
+.sem{border:0;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px 8px 12px;border-radius:16px;font:600 13px var(--font);background:var(--chip);color:var(--ink);text-align:left}
+.sem::before{content:"";width:14px;height:14px;border-radius:50%;flex:none}
+.sem.azul::before{background:var(--brand)}.sem.plata::before{background:var(--plata);border:1.5px solid var(--platabd);box-sizing:border-box}.sem.rojo::before{background:var(--rojo)}.sem.nuevo::before{background:#fff;border:1.5px solid var(--ink2);box-sizing:border-box}
+.sem small{display:block;font:500 11.5px var(--font);color:var(--ink2)}
+.sem b{font:600 18px var(--num);margin-left:auto;padding-left:6px}
+.sem:hover{background:var(--hover);box-shadow:inset 0 0 0 1.5px var(--line)}
+.sem[aria-pressed="true"]{background:var(--band);color:#fff}
+.sem[aria-pressed="true"] small{color:#C8D4EE}
+.semcfg{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:16px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.semcfg input{width:68px;min-height:34px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font:600 13px var(--num);color:var(--ink);background:var(--panel);text-align:right}
+.rk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.rk{background:var(--hover);border-radius:18px;padding:14px 14px 8px;min-width:0}
+.rk h3{margin:0 0 2px;font-size:14px;font-weight:700;color:var(--ink)}
+.rk .rk-sub{margin:0 0 8px;font-size:12px;color:var(--ink2)}
+.rk ol{list-style:none;margin:0;padding:0}
+.rk li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.rk .pos{color:var(--ink2);font:600 12px var(--num)}
+.rk .nom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rk .val{text-align:right;font:600 13.5px var(--num);white-space:nowrap;color:var(--ink)}
+.rk .val small{display:block;font:600 11.5px var(--num)}
+.rk .vacio{color:var(--ink2);font-size:12.5px;padding:8px 0 10px;border-top:1px solid var(--line);margin:0}
+.v-azul{color:var(--brand)}.v-plata{color:var(--ink2)}.v-rojo{color:var(--bad)}.v-nuevo{color:var(--ink2)}
+@media (max-width:1100px){.rk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.rk-grid{grid-template-columns:minmax(0,1fr)}.sem{flex:1 1 calc(50% - 8px);padding-right:12px}.cardtools{width:100%}}
 
 /* Secciones como paneles */
 section.blk{background:var(--panel);border-radius:26px;padding:22px;margin-top:16px;min-width:0;box-shadow:0 1px 2px rgba(15,27,51,.04)}
@@ -140,7 +223,7 @@ td span.up,td span.down{display:inline-block;font:600 12.5px var(--num);padding:
 td span.up{background:var(--goodbg)}td span.down{background:var(--rojobg)}
 td span.up:has(.tag){background:none;padding:0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
-.dot.azul{background:var(--brand)}.dot.plata{background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)}.dot.rojo{background:var(--rojo)}.dot.nuevo{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink2)}
+.dot.azul{background:var(--brand)}.dot.plata{background:var(--plata);border:1.5px solid var(--platabd);box-sizing:border-box}.dot.rojo{background:var(--rojo)}.dot.nuevo{background:#fff;border:1.5px solid var(--ink2);box-sizing:border-box}
 .bar{display:inline-block;height:6px;border-radius:3px;background:var(--brand);vertical-align:middle}
 .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:1px 7px;border-radius:999px;margin-left:6px;background:var(--chip);color:var(--ink2)}
 .tag.nuevo{color:var(--brand);background:var(--goodbg)}
@@ -148,6 +231,8 @@ td span.up:has(.tag){background:none;padding:0}
 .mas:hover{background:var(--hover)}
 .aviso{background:var(--rojobg);color:var(--ink);border-radius:18px;padding:12px 16px;font-size:13.5px;margin:14px 0 0}
 .aviso b{color:var(--bad)}
+.aviso.info{background:var(--tint)}
+.aviso.info b{color:var(--band)}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
 .count{font-size:12.5px;color:var(--ink2)}
 
@@ -196,8 +281,10 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
 #exp .tbl{max-height:none!important;overflow:visible!important}
 #exp section.blk{margin-top:14px}
 #exp img.ch{width:100%;display:block}
-#exp .toolbar,#exp .mas,#exp .claves span:last-child{display:none}
+#exp .toolbar,#exp .mas,#exp .claves span:last-child,#exp .cardtools,#exp .semcfg{display:none}
 #exp th{position:static}
+#exp .rk .nom,html.pdf-vista .rk .nom{white-space:normal;overflow:visible}
+#exp .pista,html.pdf-vista .pista{display:none}
 #exp .big{font-size:60px}
 #exp td span.up:has(.tag){background:none}
 #vRed section.blk:first-child{margin-top:16px!important;padding-top:22px!important}
@@ -224,15 +311,45 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
   td,th{padding:9px 8px}
   .chart{height:300px}.chart.sm{height:240px}
 }
+/* "PDF de esta vista": lo que se ve con los filtros puestos, sin controles y con las tablas completas. En una sola
+   hoja del alto del contenido cuando cabe (el alto lo mide la página y lo pone en @page); si no, en hojas carta. */
+.solo-pdf{display:none}
+html.pdf-vista .solo-pdf{display:block;margin:0;font-size:13.5px;font-weight:600;color:var(--ink2)}
+html.pdf-vista #pdfDist{margin:0 0 10px;font-size:12.5px}
+html.imprime .tbl{max-height:none!important;overflow:visible!important}
+html.imprime th{position:static}
+html.pdf-vista .filtros,html.pdf-vista .acc,html.pdf-vista nav,html.pdf-vista .mas,html.pdf-vista .toolbar,html.pdf-vista .cardtools,
+html.pdf-vista .semcfg,html.pdf-vista .claves span:last-child,html.pdf-vista #notaLink{display:none!important}
+html.pdf-una-hoja body{width:1280px;background:var(--bg)}
+html.pdf-una-hoja section.blk,html.pdf-una-hoja .kpi,html.pdf-una-hoja .luz,html.pdf-una-hoja .datos>span{border:0}
+/* Al imprimir, el navegador evalúa los anchos (@media, vw) con la hoja carta y no con la hoja propia: aquí se fijan
+   los valores de escritorio para que lo que se mide en pantalla sea lo que sale en el PDF. */
+html.pdf-una-hoja .kpis{flex-wrap:nowrap;gap:14px}
+html.pdf-una-hoja .kpi.hero{flex:2.1 1 0;padding:26px 28px;border-radius:26px}
+html.pdf-una-hoja .datos>span{flex:1 1 0;padding:20px 22px;border-radius:24px}
+html.pdf-una-hoja .big{font-size:68px}
+html.pdf-una-hoja .datos b{font-size:28px}
+html.pdf-una-hoja .mark{font-size:30px}
+html.pdf-una-hoja .semaforo{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+html.pdf-una-hoja .rk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.pdf-una-hoja .sem{flex:0 1 auto}
+html.pdf-una-hoja #tbDist td:nth-child(2),html.pdf-una-hoja #tbDist td:nth-child(4){white-space:normal}
 @media print{
   @page{size:letter;margin:10mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{background:#fff}
-  .filtros,.acc,nav,.mas,.toolbar,dialog,.claves span:last-child{display:none!important}
+  .filtros,.acc,nav,.mas,.toolbar,dialog,.claves span:last-child,.cardtools,.semcfg,#notaLink{display:none!important}
   section.blk,.kpi,.luz,.datos>span{break-inside:avoid;border:1px solid var(--line);box-shadow:none}
   .tbl{max-height:none!important;overflow:visible!important}
   th{position:static}
   tr{break-inside:avoid}
+  /* En hojas carta (celular, o tablas que no caben en una sola hoja) las tablas se ajustan al ancho del papel */
+  html.pdf-vista:not(.pdf-una-hoja) .tbl{margin:0;padding:0}
+  html.pdf-vista:not(.pdf-una-hoja) .tbl table{width:100%;font-size:10.5px}
+  html.pdf-vista:not(.pdf-una-hoja) .tbl td,html.pdf-vista:not(.pdf-una-hoja) .tbl th{white-space:normal;padding:6px 4px}
+  html.pdf-vista:not(.pdf-una-hoja) .tbl th{font-size:8px;letter-spacing:0}
+  html.pdf-vista:not(.pdf-una-hoja) .tbl td.n{white-space:nowrap}
+  html.pdf-vista:not(.pdf-una-hoja) .chart canvas{max-width:100%}
 }
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -250,22 +367,51 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
     <button role="tab" data-t="fondo" aria-selected="false">Fondo Network Leader</button>
     <button role="tab" data-t="red" aria-selected="false">Mi red</button>
   </nav>
+  <p class="solo-pdf" id="pdfSub"></p>
 </div></header>
 
 <div class="filtros" id="filtros"><div class="wrap"><div class="fbox">
   <button class="toggleF" id="toggleF" aria-expanded="false">Filtros <span id="nF" class="mut"></span></button>
   <div class="cuerpo">
-    <div class="campo" id="cMes"><label for="fMes">Mes</label><select class="f" id="fMes"></select></div>
+    <div class="campo" id="cMes"><label for="fMes">Periodo</label><select class="f" id="fMes"></select></div>
+    <div class="campo" id="cContra"><label for="fContra">Comparar contra</label><select class="f" id="fContra"><option value="anio">Año pasado</option><option value="anterior">Periodo anterior</option></select></div>
+    <div class="campo ancho hidden" id="cMeses"><span class="lbl" id="lMeses">Meses que se suman</span><div class="meses" id="mesesPills" role="group" aria-labelledby="lMeses"></div></div>
+    <div class="campo hidden" id="cDesde"><label for="fDesde">Desde</label><select class="f" id="fDesde"></select></div>
+    <div class="campo hidden" id="cHasta"><label for="fHasta">Hasta</label><select class="f" id="fHasta"></select></div>
     <div class="campo" id="cTipo"><label>Compras</label><div class="seg" id="segTipo" role="group" aria-label="Tipo de compra"><button data-v="M" aria-pressed="false">Solo mercancía</button><button data-v="MP" aria-pressed="true">Con premiums</button></div></div>
-    <div class="campo"><label for="fSub">Subterritorio</label><select class="f" id="fSub"></select></div>
-    <div class="campo" id="cComp"><label for="fComp">Compañía</label><select class="f" id="fComp"></select></div>
+    <div class="campo ms" data-dim="subs" data-label="Subterritorio" data-todos="Todos"></div>
+    <div class="campo ms" id="cComp" data-dim="cias" data-label="Compañía" data-todos="Todas"></div>
     <div class="campo"><label for="fPrem">Red</label><select class="f" id="fPrem"><option value="">CHASEP Global</option><option value="CHASEP">CHASEP</option><option value="MEJAB">MEJAB</option></select></div>
-    <div class="campo" id="cSuc"><label for="fSuc">Sucursal</label><select class="f" id="fSuc"></select></div>
+    <div class="campo ms" id="cSuc" data-dim="sucs" data-label="Sucursal" data-todos="Todas"></div>
     <button class="limpiar" id="limpiar">Quitar filtros</button>
+    <div class="compartir" id="compartir">
+      <button class="btn" id="btnLink" type="button">Copiar link</button>
+      <button class="btn" id="btnPdf" type="button">PDF de esta vista</button>
+      <button class="btn" id="vistasTitulo" type="button" aria-expanded="false" aria-controls="vistasCaja">Vistas guardadas</button>
+    </div>
+    <div class="chips hidden" id="chips"></div>
+    <div class="vistas-caja" id="vistasCaja" hidden>
+      <div class="campo"><label for="fVista">Abrir una vista</label><select class="f" id="fVista"><option value="">Elegir vista…</option></select></div>
+      <div class="campo"><label for="vistaNombre">Nombre de la vista</label><input class="f" type="text" id="vistaNombre" maxlength="40" placeholder="Ej. HLC en rojo" autocomplete="off"></div>
+      <button class="btn" id="btnVistaGuardar" type="button">Guardar lo que veo</button>
+      <button class="btn" id="btnVistaRenombrar" type="button" disabled>Renombrar</button>
+      <button class="btn" id="btnVistaBorrar" type="button" disabled>Borrar</button>
+      <p class="nota" id="notaVistas" role="status"><span id="notaVistasTxt"></span> <button class="enlace" id="btnVistaDeshacer" type="button" hidden>Deshacer</button></p>
+      <div class="vistas-sync" id="vistasSync" hidden>
+        <p class="nota" id="syncEstado" role="status"></p>
+        <button class="btn" id="btnSyncCrear" type="button">Crear código para mis equipos</button>
+        <div class="campo" id="syncCampo"><label for="syncCodigo">Código de otro equipo</label><input class="f" type="text" id="syncCodigo" maxlength="30" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+        <button class="btn" id="btnSyncUsar" type="button">Usar este código</button>
+        <button class="btn" id="btnSyncAhora" type="button" hidden>Sincronizar ahora</button>
+        <button class="btn" id="btnSyncVer" type="button" hidden>Ver mi código</button>
+        <button class="btn" id="btnSyncQuitar" type="button" hidden>Dejar de sincronizar aquí</button>
+      </div>
+    </div>
   </div>
 </div></div></div>
 
 <main class="wrap">
+  <div class="aviso info hidden" id="notaLink" role="status"></div>
   <div class="resumen" id="resumen"></div>
   <div id="avisos"></div>
 
@@ -275,6 +421,23 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
       <p class="sub" id="subMes">Con los filtros que elegiste, contra el mismo mes del año pasado.</p>
       <div class="legend" id="lgMes"></div>
       <div class="chart sm"><canvas id="chMes" role="img" aria-label="Mes a mes"></canvas></div>
+    </section>
+    <section class="blk" id="secAlertas">
+      <div class="cardhead">
+        <div><h2>Rankings y alertas</h2><p class="sub" id="subAlertas"></p></div>
+        <div class="cardtools">
+          <label>Nivel <select id="fRkNivel"><option value="ids">Distribuidor</option><option value="cias">Compañía</option><option value="subs">Subterritorio</option><option value="sucs">Sucursal</option><option value="nivs">Nivel</option></select></label>
+          <label>Mostrar <select id="fRkN"><option value="5">5</option><option value="10">10</option><option value="20">20</option></select></label>
+          <label>Subió / bajó en <select id="fRkPor"><option value="usd">Dólares</option><option value="pct">Porcentaje</option></select></label>
+        </div>
+      </div>
+      <div class="semrow" id="semRow" role="group" aria-label="Semáforo de variación: filtra los distribuidores por color"></div>
+      <div class="semcfg">
+        <label>Azul desde <input type="number" id="semAzul" step="1" inputmode="decimal"> %</label>
+        <label>Rojo por debajo de <input type="number" id="semRojo" step="1" inputmode="decimal"> %</label>
+        <button type="button" class="enlace" id="semReset">Restablecer (0 % y −10 %)</button>
+      </div>
+      <div class="rk-grid" id="rkGrid"></div>
     </section>
     <section class="blk">
       <h2>Subterritorios</h2>
@@ -293,6 +456,7 @@ dialog::backdrop{background:rgba(14,35,80,.45)}
     </section>
     <section class="blk">
       <h2>Distribuidores</h2>
+      <p class="solo-pdf" id="pdfDist"></p>
       <div class="toolbar">
         <input class="f" id="q" placeholder="Buscar nombre o número" style="max-width:260px">
         <select class="f" id="fAct" aria-label="Actividad"><option value="">Todos</option><option value="act">Con actividad</option><option value="sin">Sin actividad</option><option value="nuevo">Nuevos vs año pasado</option><option value="cae">Van abajo</option><option value="crece">Van arriba</option></select>
@@ -404,16 +568,33 @@ Chart.register({id:'valTop',afterDatasetsDraw(ch){if(ch.config.type!=='bar'||ch.
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const MESL=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const CONC={'Purchase Discount':['Purchase Discount','--c1'],'Elite Bonus':['Elite Bonus','--c2'],'Leadership Bonus':['Leadership Bonus','--c3'],'Finance Charge Rebate':['Finance Charge Rebate','--c4'],'Price Level Rebate':['Price Level Rebate','--c5'],'Territory Director Premium Rebate':['TD Premium Rebate','--c6'],'Recruiter Bonus':['Recruiter Bonus','--c7']};
-const st={tab:'compras',per:'MTD',tipo:'MP',prem:'',sub:'',suc:'',comp:'',q:'',act:'',red:'hoja',bMes:'',bAgr:'d',bcModo:'anio',bcMet:'total',fcModo:'anio',fcMet:'cargos',fmt:'png',topC:12,topD:25,sD:{k:'act',d:-1},sS:{k:'act',d:-1},sC:{k:'act',d:-1},sB:{k:'tot',d:-1}};
+const st={tab:'compras',per:'MTD',meses:[],desde:'',hasta:'',contra:'anio',tipo:'MP',prem:'',subs:[],cias:[],sucs:[],sem:[],q:'',act:'',rkNivel:'ids',rkN:5,rkPor:'usd',red:'hoja',bMes:'',bAgr:'d',bcModo:'anio',bcMet:'total',fcModo:'anio',fcMet:'cargos',fmt:'png',topC:12,topD:25,sD:{k:'act',d:-1},sS:{k:'act',d:-1},sC:{k:'act',d:-1},sB:{k:'tot',d:-1}};
 let D=null,BD={},BDE=null,LL=null,PK=null,charts={};
 const $=id=>document.getElementById(id);
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-// Base común (assets/core.js, copia de la del dashboard de Compras): redes, filtros, periodos, semáforo y formato.
+// Base común (assets/core.js, copia de la del dashboard de Compras): redes, filtros, periodos, rankings, semáforo,
+// link de la vista, vistas guardadas y formato. Aquí no se recalcula nada: la página solo pinta lo que ella devuelve.
 const Core=window.ComprasCore;
 const usd=Core.usd, pct=Core.variacion;
+const leerLocal=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const guardarLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+// Semáforo de variación: azul desde X %, rojo por debajo de Y %. Los umbrales se guardan en este navegador.
+const SEM_KEY='interno.semaforo';
+let SEM=Core.normalizarSemaforo(leerLocal(SEM_KEY));
 const SEM_CLASE={azul:'azul',plata:'plata',rojo:'rojo',sinbase:'nuevo'};
-const luz=(a,b)=>SEM_CLASE[Core.semaforo(a,b)];
-const LUZT={azul:'Arriba del año pasado',plata:'Hasta 10% abajo',rojo:'Más de 10% abajo',nuevo:'Sin año pasado'};
+const SEM_TXT={azul:'Azul',plata:'Plateado',rojo:'Rojo',sinbase:'Sin base'};
+const luz=(a,b)=>SEM_CLASE[Core.semaforo(a,b,SEM)];
+const luz0=(a,b)=>SEM_CLASE[Core.semaforo(a,b)];   /* bonos: umbrales de fábrica */
+const flecha=p=>p===null?'●':p>=0?'▲':'▼';
+const fmtUmbral=n=>(n>0?'+':'')+n+'%';
+const fmtDif=n=>(n>0?'+':'')+usd(n);
+// Contra qué se compara: el año pasado, salvo cuando se elige "Periodo anterior" y sí hay uno comparable
+const BASES={anio:{corto:'Año pasado',largo:'año pasado',sin:'Sin año pasado'},anterior:{corto:'Periodo anterior',largo:'periodo anterior',sin:'Sin periodo anterior'}};
+let BASE_ACT='anio';
+const luzTxt=bs=>({azul:SEM.azul===0?'Arriba del '+bs.largo:fmtUmbral(SEM.azul)+' o más contra el '+bs.largo,
+  plata:SEM.azul===0&&SEM.rojo<0?'Hasta '+(-SEM.rojo)+'% abajo':'De '+fmtUmbral(SEM.rojo)+' a '+fmtUmbral(SEM.azul),
+  rojo:SEM.rojo<0?'Más de '+(-SEM.rojo)+'% abajo':'Menos de '+fmtUmbral(SEM.rojo),nuevo:bs.sin});
+const PDF={estilo:null,titulo:'',todo:false};
 const fpt=p=>Core.pctTexto(p,'Nuevo');
 const fp=p=>`<span class="${p===null?'':p>=0?'up':'down'}">${p===null?'<span class="tag nuevo">Nuevo</span>':fpt(p)}</span>`;
 const perL=p=>{p=String(p);return MESL[+p.slice(4,6)-1]+' '+p.slice(0,4)};
@@ -421,23 +602,50 @@ const perC=p=>{p=String(p);return MES[+p.slice(4,6)-1]+' '+p.slice(2,4)};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cap=s=>String(s||'').toLowerCase().replace(/(^|[\s&(])([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase());
 
+// ---- Cortes: el que está en pantalla (D) y, para la semana, los anteriores del historial
+const HIST={idx:[],cortes:{},turno:0,espera:null};
+const ocupado=s=>{if(s)document.body.dataset.ocupado='1';else delete document.body.dataset.ocupado};
+const NECESITA_INTERNET='El periodo «Semana» necesita internet: lee el corte anterior del historial. Mes, varios meses, rango y año a la fecha sí funcionan sin conexión.';
+async function leerJSON(url,ms){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||20000);
+  try{const r=await fetch(url+'?v='+Date.now(),{signal:ctl.signal});return r.ok?await r.json():null}catch(e){return null}finally{clearTimeout(t)}
+}
+// Lee del historial los cortes que pide el periodo (semana = corte − corte anterior) y vuelve a pintar
+function pedirCortes(fechas){
+  const turno=HIST.turno;ocupado(true);
+  const p=HIST.espera=Promise.all(fechas.map(async f=>{if(f in HIST.cortes)return;const c=await leerJSON(`data/historial/${f}.json`);HIST.cortes[f]=c&&c.compras&&c.ventas?c:null}))
+    .then(()=>{if(HIST.espera===p)HIST.espera=null;if(turno===HIST.turno)render()});
+  return p;
+}
+const reintentar=()=>{for(const k of Object.keys(HIST.cortes))if(!HIST.cortes[k])delete HIST.cortes[k]};   /* lo que no se pudo leer se vuelve a pedir */
 async function cargar(f){
-  D=await (await fetch((f?`data/historial/${f}.json`:'data/latest.json')+'?v='+Date.now())).json();
+  const turno=++HIST.turno;ocupado(true);
+  const d=await (await fetch((f?`data/historial/${f}.json`:'data/latest.json')+'?v='+Date.now())).json();
+  if(turno!==HIST.turno)return;
+  D=d;reintentar();
   if(!BDE){try{BDE=await (await fetch('data/bonos_detalle.json?v='+Date.now())).json()}catch(e){BDE={}}}
   if(PK&&D.privado)Object.assign(D,await des(D.privado));
-  const c=new Date(D.fecha_corte+'T12:00:00');
-  const meses=Object.keys((D.compras||{}).meses||{}).sort().reverse();
-  const cur=D.compras.MTD.periodo&&D.compras.MTD.periodo!=='CURRENT'?String(D.compras.MTD.periodo):`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`;
-  $('fMes').innerHTML=`<option value="MTD">${cap(perL(cur))}${D.compras.MTD.periodo==='CURRENT'?' (al '+c.getDate()+')':''}</option>`+meses.filter(m=>m!==cur).map(m=>`<option value="${m}">${cap(perL(m))}</option>`).join('')+`<option value="YTD">Año a la fecha</option>`;
-  if(![...$('fMes').options].some(o=>o.value===st.per))st.per='MTD'; $('fMes').value=st.per;
-  const subs=Object.keys(D.subterritorios).sort(), sucs=[...new Set(Object.values(D.distribuidores).map(d=>d.suc).filter(Boolean))].sort();
-  $('fSub').innerHTML='<option value="">Todos</option>'+subs.map(s=>`<option>${s}</option>`).join('');
-  $('fSuc').innerHTML='<option value="">Todas</option>'+sucs.map(s=>`<option value="${s}">${cap(s)}</option>`).join('');
-  llenarComp();
-  $('fSub').value=st.sub; $('fSuc').value=st.suc; $('fComp').value=st.comp; $('fPrem').value=st.prem;
+  llenarPeriodo();
   llenarBMes();
   $('foot').innerHTML=`Fuente: portal de distribuidores Hycite y tu hoja <a href="${D.fuente_estructura}" target="_blank" rel="noopener">DISTRUBUCIONES CHASEP & MEJAB</a>. Compras y ventas en USD; bonos y fondo en MXN. Actualizado ${D.generado}.`;
   render();
+  while(HIST.espera)await HIST.espera;
+}
+// Selector de periodo (un mes, año a la fecha, semana, varios meses, rango) y los meses que trae este corte
+function llenarPeriodo(){
+  const c=new Date(D.fecha_corte+'T12:00:00');
+  const meses=Object.keys((D.compras||{}).meses||{}).sort().reverse();
+  const cur=D.compras.MTD.periodo&&D.compras.MTD.periodo!=='CURRENT'?String(D.compras.MTD.periodo):`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`;
+  const alDia=D.compras.MTD.periodo==='CURRENT'?' (al '+c.getDate()+')':'';
+  $('fMes').innerHTML=`<optgroup label="Un mes"><option value="MTD">${cap(perL(cur))}${alDia}</option>`+meses.filter(m=>m!==cur).map(m=>`<option value="${m}">${cap(perL(m))}</option>`).join('')+
+    `</optgroup><optgroup label="Otros periodos"><option value="YTD">Año a la fecha</option><option value="semana">Semana del corte</option><option value="meses">Varios meses</option><option value="rango">Rango de meses</option></optgroup>`;
+  if(![...$('fMes').options].some(o=>o.value===st.per))st.per='MTD';
+  const lista=Core.mesesDisponibles(D,'compras'),cerr=lista.filter(x=>!x.parcial),ult=(cerr[cerr.length-1]||lista[lista.length-1]||{}).k||'';
+  const hay=k=>lista.some(x=>x.k===k),nom=x=>cap(perL(x.k))+(x.parcial?alDia:'');
+  $('fDesde').innerHTML=$('fHasta').innerHTML=lista.map(x=>`<option value="${x.k}">${nom(x)}</option>`).join('');
+  st.meses=st.meses.filter(hay);if(!st.meses.length)st.meses=cerr.slice(-2).map(x=>x.k);if(!st.meses.length&&ult)st.meses=[ult];
+  if(!hay(st.desde))st.desde=(lista[0]||{}).k||'';if(!hay(st.hasta))st.hasta=ult;
+  $('mesesPills').innerHTML=lista.map(x=>`<button type="button" class="mes-pill" data-k="${x.k}" aria-pressed="${st.meses.includes(x.k)}" title="${nom(x)}">${MES[x.mes-1]}${x.parcial?alDia:''}</button>`).join('');
 }
 function llenarBMes(){const bm=Object.keys(BD).sort().reverse(); $('bMes').innerHTML=bm.map(m=>`<option value="${m}">${cap(perL(m))}</option>`).join(''); if(!st.bMes||!BD[st.bMes])st.bMes=bm[0]||''; $('bMes').value=st.bMes}
 // ---- Candado: bonos y fondo vienen cifrados; el PIN abre la llave privada en el navegador ----
@@ -462,13 +670,9 @@ async function desbloquear(){
   $('pin').value='';$('pinErr').textContent='';$('pinOk').disabled=false;llenarBMes();render();
 }
 function bloquear(){PK=null;BD={};['bonos','bono_estimado','fondo','fondo_reembolsos','fondo_cancelaciones'].forEach(k=>delete D[k]);render()}
-function llenarComp(){
-  const comps=Object.values(D.companias).filter(c=>(!st.sub||c.s===st.sub)&&(!st.prem||(D.subterritorios[c.s]||{}).premier===st.prem)).sort((a,b)=>a.nombre.localeCompare(b.nombre));
-  if(st.comp&&!comps.some(c=>c.lider===st.comp))st.comp='';
-  $('fComp').innerHTML='<option value="">Todas</option>'+comps.map(c=>`<option value="${c.lider}">${esc(cap(c.nombre))}</option>`).join('');
-  $('fComp').value=st.comp;
-}
-
+const TIPO_PER=p=>p==='YTD'?'ytd':p==='semana'||p==='meses'||p==='rango'?p:'mes';
+const repActual=()=>st.tab==='ventas'?'ventas':'compras';
+// Textos largos del periodo cuando es un mes o el año a la fecha
 function periodo(rep){
   const c=new Date(D.fecha_corte+'T12:00:00'), r=D[rep][st.per==='YTD'?'YTD':'MTD'];
   let m=c.getMonth(),y=c.getFullYear(),cierre=false;
@@ -477,7 +681,7 @@ function periodo(rep){
   const hasta=cierre?'mes cerrado':`al ${c.getDate()} de ${MESL[m]}`;
   return st.per==='MTD'?{act:`${MESL[m]} ${y}`,ant:`${MESL[m]} ${y-1}`,hasta}:{act:`enero a ${MESL[m]} ${y}`,ant:`enero a ${MESL[m]} ${y-1}`,hasta};
 }
-// Filas del periodo con el formato de la base común: a = actual, b = año pasado, st = subterritorio,
+// Filas de un mes o del año con el formato de la base común: a = actual, b = año pasado, st = subterritorio,
 // co = compañía, pr = red, bj = baja, suc = sucursal, niv = nivel. per = 'MTD' | 'YTD' | 'AAAAMM'.
 function filasDe(rep,per){
   const mtd=(Core.mesesDisponibles(D,rep).find(x=>x.mtd)||{}).k||String(D[rep].MTD.periodo||'');
@@ -485,20 +689,155 @@ function filasDe(rep,per){
   const r=Core.periodoPortal(D,sel,null,null,{reporte:rep});
   return r.error?[]:Core.enriquecer(Core.conConcepto(r.dist,rep==='compras'?st.tipo:'MP'),null,D);
 }
+// Meses que entran en el periodo elegido (un mes, varios o un rango)
+function clavesDe(rep){
+  const lista=Core.mesesDisponibles(D,rep),mtd=(lista.find(x=>x.mtd)||{}).k||String(D[rep].MTD.periodo||''),t=TIPO_PER(st.per);
+  const claves=t==='mes'?[st.per==='MTD'?mtd:st.per]:t==='meses'?st.meses.filter(k=>lista.some(x=>x.k===k)).sort():t==='rango'?Core.rangoMeses(lista,st.desde,st.hasta):[];
+  return {lista,claves};
+}
+const minus=m=>(m.charAt(0).toLowerCase()+m.slice(1)).replace(/\.$/,'');
+// El periodo elegido, armado por la base común: { filas, P (textos), base, nota } · sinDatos + aviso si no se puede
+// armar (nunca se dejan cifras de otro periodo) · pide = cortes del historial que hay que leer antes de pintar.
+function datosPeriodo(rep){
+  const t=TIPO_PER(st.per),op={reporte:rep},X={filas:[],sinDatos:false,aviso:'',nota:'',base:'anio',pide:[],P:null};
+  const sin=msg=>{X.sinDatos=true;X.aviso=msg;return X};
+  const fc=Core.fechaCorta,dias=n=>n+(n===1?' día':' días'),quiere=t!=='ytd'&&st.contra==='anterior';
+  let r,previo=null,motivo='',P;
+  if(t==='semana'){
+    const s=Core.semanaDelCorte(HIST.idx,D.fecha_corte);
+    if(s.falta)return sin(s.motivo+' La semana de este corte no se puede calcular.');
+    const ant=HIST.cortes[s.anterior];
+    if(ant===undefined){X.pide.push(s.anterior);return X}
+    if(!ant)return sin('No pude leer el corte del '+fc(s.anterior)+'. '+NECESITA_INTERNET);
+    r=Core.periodoPortal(D,{tipo:'semana'},null,ant,op);
+    if(r.error)return sin(r.error);
+    X.nota='Semana = acumulado del año al corte del '+fc(s.actual)+' menos el acumulado al corte del '+fc(s.anterior)+' ('+dias(s.dias)+').';
+    P={act:'la semana '+r.periodo,hasta:dias(s.dias),ant:'las '+r.periodo_comparativo};
+    if(quiere){
+      const s2=Core.semanaDelCorte(HIST.idx,s.anterior);
+      if(s2.falta)motivo=minus(s2.motivo);
+      else{
+        const antes=HIST.cortes[s2.anterior];
+        if(antes===undefined){X.pide.push(s2.anterior);return X}
+        if(!antes)motivo='no pude leer el corte del '+fc(s2.anterior);
+        else{
+          previo=Core.periodoPortal(ant,{tipo:'semana'},null,antes,op);
+          if(previo.error){motivo=minus(previo.error);previo=null}
+          else{X.nota+=' Base: la semana anterior, '+s2.etq+'.';P.ant='la semana anterior ('+previo.periodo+')'}
+        }
+      }
+    }
+  }else if(t==='ytd'){
+    r=Core.periodoPortal(D,{tipo:'ytd'},null,null,op);
+    if(r.error)return sin(r.error);
+    P=periodo(rep);
+  }else{
+    const {lista,claves}=clavesDe(rep);
+    r=Core.periodoPortal(D,{tipo:'meses',meses:claves},null,null,op);
+    if(r.error)return sin(t==='meses'?'Elige al menos un mes en «Meses que se suman».':r.error);
+    P=t==='mes'?periodo(rep):{act:r.periodo,hasta:'',ant:r.periodo_comparativo};
+    if(quiere){
+      const prev=Core.periodoPrevio(lista,claves);
+      if(prev){
+        previo=Core.periodoPortal(D,{tipo:'meses',meses:prev},null,null,op);
+        if(previo.error){motivo=minus(previo.error);previo=null}
+        else P.ant=t==='mes'?perL(prev[0]):previo.periodo+' (periodo anterior)';
+      }else motivo=lista.some(x=>x.parcial&&claves.includes(x.k))?'el mes en curso todavía no cierra':'los meses elegidos no van seguidos o el corte no trae los meses de antes';
+    }
+  }
+  if(quiere){
+    if(previo){r=Core.contraAnterior(r,previo);X.base='anterior'}
+    else X.nota=(X.nota?X.nota+' ':'')+'Sin periodo anterior comparable ('+motivo+'): se compara contra el año pasado.';
+  }
+  X.P=P;
+  X.filas=Core.enriquecer(Core.conConcepto(r.dist,rep==='compras'?st.tipo:'MP'),null,D);
+  return X;
+}
+// Nombre corto del periodo elegido (encabezado del PDF, descargas y "Sin datos")
+function nombrePeriodo(){
+  const t=TIPO_PER(st.per);
+  if(t==='semana'){const s=Core.semanaDelCorte(HIST.idx,D.fecha_corte);return 'Semana '+(s.falta||!s.etq?'del corte del '+Core.fechaCorta(D.fecha_corte):s.etq)}
+  if(t==='meses'||t==='rango'){const {lista,claves}=clavesDe(repActual());return 'Meses: '+(Core.etiquetaMeses(lista,claves)||'ninguno')}
+  return $('fMes').selectedOptions[0]?.text||'';
+}
 // Los filtros de la barra, como los entiende la base común (lista vacía = todos)
-const filtroActual=()=>({red:st.prem,subs:st.sub?[st.sub]:[],sucs:st.suc?[st.suc]:[],cias:st.comp?[Core.clasificar(st.comp,null,D).co]:[]});
-const nomComp=c=>cap((D.companias[c]||{}).nombre||(D.distribuidores[c]||{}).n||c);
-// Grupos con lo que enseñan las tablas: actual, año pasado, variación, diferencia, activos/vigentes y promedio por activo
-const grupos=(filas,dim)=>Core.agrupar(filas,dim).map(g=>({k:g.k,act:g.a,ant:g.b,a:g.act,n:g.vig,p:pct(g.a,g.b),dv:g.a-g.b,prom:g.act?g.a/g.act:0}));
+const filtroActual=()=>({red:st.prem,subs:st.subs,cias:st.cias,sucs:st.sucs,sem:st.sem,semCfg:SEM});
 const SIN_CLAS='SIN CLASIFICAR';
+const textoDe=(dim,v)=>dim==='sucs'?(v===Core.SIN_SUC?'Sin sucursal (bajas)':cap(v)):dim==='cias'?cap(v):dim==='nivs'?(v===Core.SIN_NIV?'Sin nivel':v):v===SIN_CLAS?'(sin dato)':v;
+const resumenDim=(dim,vals)=>!vals.length?'':vals.length===1?textoDe(dim,vals[0]):Core.etiquetaGrupo(vals.map(v=>textoDe(dim,v)));
+const filtroPartes=()=>[st.prem,resumenDim('subs',st.subs),resumenDim('cias',st.cias),resumenDim('sucs',st.sucs),st.sem.length?'semáforo '+st.sem.map(c=>SEM_TXT[c].toLowerCase()).join(' + '):''].filter(Boolean);
+const nomComp=c=>cap((D.companias[c]||{}).nombre||(D.distribuidores[c]||{}).n||c);
+// Grupos con lo que enseñan las tablas: actual, base, variación, diferencia, activos/vigentes y promedio por activo
+const grupos=(filas,dim)=>Core.agrupar(filas,dim).map(g=>({k:g.k,act:g.a,ant:g.b,a:g.act,n:g.vig,p:pct(g.a,g.b),dv:g.a-g.b,prom:g.act?g.a/g.act:0}));
 function ordenar(arr,s){return arr.sort((a,b)=>{const va=a[s.k]??-1e18,vb=b[s.k]??-1e18;return (typeof va==='string'?va.localeCompare(vb):va-vb)*s.d})}
 function thead(cols,s){return '<thead><tr>'+cols.map(c=>`<th class="${c[2]||''}" data-k="${c[0]}" aria-sort="${s&&s.k===c[0]?(s.d<0?'descending':'ascending'):'none'}">${c[1]}${s&&s.k===c[0]?(s.d<0?' ↓':' ↑'):''}</th>`).join('')+'</tr></thead>'}
 function bindSort(id,key){document.querySelectorAll(`#${id} th`).forEach(th=>th.onclick=()=>{const k=th.dataset.k;st[key]={k,d:st[key].k===k?-st[key].d:-1};render()})}
-const nFiltros=()=>[st.sub,st.comp,st.prem,st.suc].filter(Boolean).length+(st.per!=='MTD'?1:0)+(st.tipo!=='MP'?1:0);
+const nFiltros=()=>st.subs.length+st.cias.length+st.sucs.length+st.sem.length+(st.prem?1:0)+(st.per!=='MTD'?1:0)+(st.tipo!=='MP'?1:0)+(TIPO_PER(st.per)!=='ytd'&&st.contra!=='anio'?1:0);
+
+// ---- Selección múltiple de subterritorio, compañía y sucursal: cada lista ofrece lo que existe con los filtros de arriba
+const MS={},MS_DIMS=['subs','cias','sucs'];let MSF=[],MS_USO='';
+const sinAcentos=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function buildMS(){
+  document.querySelectorAll('.campo.ms').forEach(el=>{
+    const dim=el.dataset.dim;
+    el.innerHTML=`<span class="lbl" id="l-${dim}">${el.dataset.label}</span>
+      <button type="button" class="ms-btn" id="b-${dim}" aria-haspopup="true" aria-expanded="false" aria-labelledby="l-${dim} b-${dim}"></button>
+      <div class="ms-pop" hidden><input type="text" class="f ms-q" placeholder="Buscar…" aria-label="Buscar en ${el.dataset.label}">
+        <div class="ms-acts"><span class="ms-cnt"></span><button type="button" data-act="none">Quitar selección</button></div>
+        <div class="ms-list" role="group" aria-labelledby="l-${dim}"></div></div>`;
+    const m=MS[dim]={el,btn:el.querySelector('.ms-btn'),pop:el.querySelector('.ms-pop'),list:el.querySelector('.ms-list'),q:el.querySelector('.ms-q'),cnt:el.querySelector('.ms-cnt'),label:el.dataset.label,todos:el.dataset.todos};
+    m.btn.addEventListener('click',()=>(m.pop.hidden?abrirMS(dim):cerrarMS(dim)));
+    m.q.addEventListener('input',()=>filtrarListaMS(dim));
+    m.list.addEventListener('change',()=>{st[dim]=[...m.list.querySelectorAll('input:checked')].map(i=>i.value);MS_USO=dim;render();MS_USO=''});
+    el.querySelector('[data-act=none]').addEventListener('click',()=>{st[dim]=[];render()});
+    el.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.pop.hidden){cerrarMS(dim);m.btn.focus()}});
+  });
+  document.addEventListener('click',e=>MS_DIMS.forEach(dim=>{if(!MS[dim].pop.hidden&&!MS[dim].el.contains(e.target))cerrarMS(dim)}));
+}
+function abrirMS(dim){
+  MS_DIMS.forEach(d=>{if(d!==dim)cerrarMS(d)});
+  const m=MS[dim];m.pop.hidden=false;m.pop.classList.remove('right');
+  if(m.pop.getBoundingClientRect().right>window.innerWidth-8)m.pop.classList.add('right');
+  m.btn.setAttribute('aria-expanded','true');if(!m.q.hidden)m.q.focus();
+}
+function cerrarMS(dim){const m=MS[dim];if(m.pop.hidden)return;m.pop.hidden=true;m.btn.setAttribute('aria-expanded','false');m.q.value='';filtrarListaMS(dim)}
+function filtrarListaMS(dim){const m=MS[dim],q=sinAcentos(m.q.value.trim());m.list.querySelectorAll('.ms-opt').forEach(o=>{o.hidden=!!q&&!o.dataset.q.includes(q)})}
+// Con las filas del periodo: quita de la selección lo que ya no existe (ej. al cambiar de red) y vuelve a pintar las
+// listas (menos la que se está usando, para no mover su scroll), los botones y las etiquetas de lo elegido.
+function refreshMS(filas,enUso){
+  MSF=filas;
+  const g=Core.podar(MSF,filtroActual());MS_DIMS.forEach(d=>{st[d]=g[d]});
+  const F=filtroActual();
+  MS_DIMS.forEach(dim=>{
+    const m=MS[dim],sel=st[dim];
+    if(dim!==enUso){
+      const ops=Core.opciones(MSF,F,dim),set=new Set(sel);
+      m.list.innerHTML=ops.map(o=>`<label class="ms-opt" data-q="${esc(sinAcentos(textoDe(dim,o.v)+' '+o.v))}"><input type="checkbox" value="${esc(o.v)}"${set.has(o.v)?' checked':''}><span class="t">${esc(textoDe(dim,o.v))}</span><span class="c">${o.n}</span></label>`).join('')||'<div class="ms-vacio">Sin opciones con estos filtros.</div>';
+      m.q.hidden=ops.length<=8;m.cnt.textContent=ops.length+(ops.length===1?' opción':' opciones');filtrarListaMS(dim);
+    }
+    m.btn.textContent=!sel.length?m.todos:sel.length===1?textoDe(dim,sel[0]):sel.length+' · '+Core.etiquetaGrupo(sel.map(v=>textoDe(dim,v)));
+    m.el.classList.toggle('on',sel.length>0);
+  });
+  renderChips();
+}
+function renderChips(){
+  const cv=st.tab==='compras'||st.tab==='ventas',ch=[];
+  (cv?MS_DIMS:['subs']).forEach(dim=>st[dim].forEach(v=>ch.push(`<button type="button" class="chip" data-dim="${dim}" data-v="${esc(v)}" aria-label="Quitar ${esc(MS[dim].label)}: ${esc(textoDe(dim,v))}"><span>${esc(MS[dim].label)}</span>${esc(textoDe(dim,v))}</button>`)));
+  if(cv)st.sem.forEach(c=>ch.push(`<button type="button" class="chip" data-dim="sem" data-v="${c}" aria-label="Quitar semáforo: ${SEM_TXT[c]}"><span>Semáforo</span>${SEM_TXT[c]}</button>`));
+  $('chips').innerHTML=ch.join('');$('chips').classList.toggle('hidden',!ch.length);
+}
+function pintarControles(){
+  $('fMes').value=st.per;$('fContra').value=st.contra;$('fPrem').value=st.prem;$('fDesde').value=st.desde;$('fHasta').value=st.hasta;$('fAct').value=st.act;
+  if($('q').value!==st.q)$('q').value=st.q;
+  $('fRkNivel').value=st.rkNivel;$('fRkN').value=String(st.rkN);$('fRkPor').value=st.rkPor;
+  document.querySelectorAll('#mesesPills .mes-pill').forEach(b=>b.setAttribute('aria-pressed',st.meses.includes(b.dataset.k)));
+  document.querySelectorAll('#segTipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.tipo));
+  document.querySelectorAll('#segRed button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.red));
+}
 
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===st.tab));
-  const cv=st.tab==='compras'||st.tab==='ventas';
+  const cv=st.tab==='compras'||st.tab==='ventas',t=TIPO_PER(st.per);
   const priv=st.tab==='bonos'||st.tab==='fondo',cerrado=priv&&!PK;
   $('vCV').classList.toggle('hidden',!cv);$('vBonos').classList.toggle('hidden',st.tab!=='bonos'||cerrado);
   $('vFondo').classList.toggle('hidden',st.tab!=='fondo'||cerrado);$('vRed').classList.toggle('hidden',st.tab!=='red');
@@ -506,32 +845,60 @@ function render(){
   $('filtros').classList.toggle('hidden',!(cv||st.tab==='red'));
   $('cTipo').classList.toggle('hidden',st.tab!=='compras');
   ['cMes','cComp','cSuc'].forEach(i=>$(i).classList.toggle('hidden',st.tab==='red'));
-  document.querySelectorAll('#segTipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.tipo));
-  const n=nFiltros(); $('nF').textContent=n?`(${n})`:'';
+  $('cMeses').classList.toggle('hidden',!cv||t!=='meses');
+  ['cDesde','cHasta'].forEach(i=>$(i).classList.toggle('hidden',!cv||t!=='rango'));
+  $('cContra').classList.toggle('hidden',!cv||t==='ytd');
+  $('btnPdf').classList.toggle('hidden',!cv);
+  pintarControles();
   $('avisos').innerHTML='';
-  if(cerrado){$('resumen').innerHTML='';setTimeout(()=>$('pin').focus(),0);return}
-  if(cv)renderCV(); else if(st.tab==='bonos')renderBonos(); else if(st.tab==='fondo')renderFondo(); else renderRed();
+  if(cerrado){$('resumen').innerHTML='';setTimeout(()=>$('pin').focus(),0)}
+  else if(cv)return renderCV();
+  else if(st.tab==='bonos')renderBonos(); else if(st.tab==='fondo')renderFondo(); else renderRed();
+  listo();
+}
+// Fin de cada pintada: cuenta de filtros, la página deja de estar ocupada y el link sigue a la vista
+function listo(){const n=nFiltros();$('nF').textContent=n?`(${n})`:'';ocupado(false);sincronizarLink()}
+
+// Sin cifras que enseñar (o leyendo un corte del historial): se vacía todo, para no dejar las de otro periodo
+function pintarVacio(que,titulo,msg,aviso){
+  $('vCV').classList.add('hidden');
+  const filtro=filtroPartes().join(' · ');
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${titulo}</div></div>
+    <p class="contexto">${que} · ${esc(nombrePeriodo())}${filtro?' · <b>'+esc(filtro)+'</b>':''}. ${aviso?'No hay cifras que mostrar para este periodo.':esc(msg)}</p></div></div>`;
+  $('avisos').innerHTML=aviso?`<div class="aviso"><b>Sin datos:</b> ${esc(msg)}</div>`:'';
+  ['tbSub','tbComp','tbSuc','tbDist','semRow','rkGrid','lgMes'].forEach(i=>{$(i).innerHTML=''});$('cntDist').textContent='';
+  if(charts.chMes){charts.chMes.destroy();delete charts.chMes}
 }
 
 function renderCV(){
-  const rep=st.tab, todas=filasDe(rep,st.per), P=periodo(rep), F=filtroActual();
+  const rep=st.tab,X=datosPeriodo(rep);
+  const que=rep==='compras'?(st.tipo==='M'?'Compras de mercancía':'Compras con premiums'):'Ventas';
+  if(X.pide.length){pintarVacio(que,'Leyendo…','Leyendo del historial el corte del '+X.pide.map(Core.fechaCorta).join(' y del ')+'.',false);pedirCortes(X.pide);return}
+  if(X.sinDatos){BASE_ACT='anio';pintarVacio(que,'Sin datos',X.aviso,true);renderChips();return listo()}
+  $('vCV').classList.remove('hidden');
+  const todas=X.filas,P=X.P,bs=BASES[X.base],LT=luzTxt(bs);BASE_ACT=X.base;
+  refreshMS(todas,MS_USO);
+  const F=filtroActual();
   const rows=Core.filtrar(todas,F), T=Core.totales(rows), AC=Core.actividad(rows);
   const A=T.a,B=T.b,p=T.varPct,act=AC.activos,nVig=AC.vigentes;
-  const que=rep==='compras'?(st.tipo==='M'?'Compras de mercancía':'Compras con premiums'):'Ventas';
-  const filtro=[st.prem,st.sub,st.comp&&nomComp(st.comp),st.suc&&cap(st.suc)].filter(Boolean).join(' · ');
-  // Semáforo por subterritorio (respeta mes, tipo, premier, sucursal y compañía; no el filtro de subterritorio)
+  const filtro=filtroPartes().join(' · ');
+  // Semáforo por subterritorio (respeta periodo, tipo, red, sucursal, compañía y color; no el filtro de subterritorio)
   const subs=grupos(Core.filtrar(todas,{...F,subs:[]}),'subs').filter(s=>s.k!==SIN_CLAS);
-  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(A)}<small>USD</small></div><span class="pill ${luz(A,B)}">${p===null?'Sin año pasado':(p>=0?'▲ ':'▼ ')+fpt(p)}</span></div>
-    <p class="contexto">${que} de ${P.act} (${P.hasta})${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${usd(B)}</b> de ${P.ant}.</p></div>
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(A)}<small>USD</small></div><span class="pill ${luz(A,B)}">${p===null?bs.sin:(p>=0?'▲ ':'▼ ')+fpt(p)}</span></div>
+    <p class="contexto">${que} de ${P.act}${P.hasta?' ('+P.hasta+')':''}${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${usd(B)}</b> de ${P.ant}.</p></div>
     <div class="datos"><span><b class="${A-B<0?'neg':''}">${(A-B>=0?'+':'')+usd(A-B)}</b> de diferencia</span><span><b>${act} de ${nVig}</b> distribuidores con actividad</span><span><b>${usd(AC.promedio)}</b> promedio por activo</span></div></div>
-    <div class="semaforo">${subs.map(s=>{const l=luz(s.act,s.ant),si=D.subterritorios[s.k]||{};return `<button class="luz ${l}" data-sub="${s.k}" aria-pressed="${st.sub===s.k}" title="${LUZT[l]}"><span class="nom">${s.k}<span>${si.nivel||''}</span></span><span class="val">${usd(s.act)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${fpt(s.p)}</span><span class="ant">${usd(s.ant)} año pasado · ${s.a}/${s.n} activos</span></button>`}).join('')}</div>
-    <div class="claves"><span><i style="background:var(--brand)"></i>Arriba del año pasado</span><span><i style="background:var(--plata);box-shadow:inset 0 0 0 1.5px var(--platabd)"></i>Hasta 10% abajo</span><span><i style="background:var(--rojo)"></i>Más de 10% abajo</span><span>Toca un subterritorio para filtrar</span></div>`;
-  document.querySelectorAll('.luz').forEach(b=>b.onclick=()=>{st.sub=st.sub===b.dataset.sub?'':b.dataset.sub;$('fSub').value=st.sub;llenarComp();render()});
-  if(rep==='ventas'&&(D.errores||[]).length)$('avisos').innerHTML=`<div class="aviso"><b>Revisar:</b> ${D.errores.map(esc).join(' · ')}</div>`;
-  else if((D.errores||[]).some(e=>e.startsWith('Compraron')))$('avisos').innerHTML=`<div class="aviso">${esc(D.errores.find(e=>e.startsWith('Compraron')))}</div>`;
-  // Mes a mes
+    <div class="semaforo">${subs.map(s=>{const l=luz(s.act,s.ant),si=D.subterritorios[s.k]||{};return `<button class="luz ${l}" data-sub="${s.k}" aria-pressed="${st.subs.includes(s.k)}" title="${LT[l]}"><span class="nom">${s.k}<span>${si.nivel||''}</span></span><span class="val">${usd(s.act)}</span><span class="var">${flecha(s.p)} ${fpt(s.p)}</span><span class="ant">${usd(s.ant)} ${bs.largo} · ${s.a}/${s.n} activos</span></button>`}).join('')}</div>
+    <div class="claves"><span><i style="background:var(--brand)"></i>${LT.azul}</span>${SEM.rojo<SEM.azul?`<span><i style="background:var(--plata);border:1.5px solid var(--platabd);box-sizing:border-box"></i>${LT.plata}</span>`:''}<span><i style="background:var(--rojo)"></i>${LT.rojo}</span><span>Toca un subterritorio para filtrar</span></div>`;
+  document.querySelectorAll('.luz').forEach(b=>b.onclick=()=>{const k=b.dataset.sub;st.subs=st.subs.includes(k)?st.subs.filter(x=>x!==k):[...st.subs,k];render()});
+  const av=[];
+  if(rep==='ventas'&&(D.errores||[]).length)av.push(`<div class="aviso"><b>Revisar:</b> ${D.errores.map(esc).join(' · ')}</div>`);
+  else if((D.errores||[]).some(e=>e.startsWith('Compraron')))av.push(`<div class="aviso">${esc(D.errores.find(e=>e.startsWith('Compraron')))}</div>`);
+  if(X.nota)av.push(`<div class="aviso info">${esc(X.nota)}</div>`);
+  $('avisos').innerHTML=av.join('');
+  // Mes a mes (siempre contra el mismo mes del año pasado; con un color del semáforo elegido, los distribuidores de ese color)
+  const FM=st.sem.length?{red:F.red,subs:F.subs,cias:F.cias,sucs:F.sucs,ids:rows.map(x=>x.id)}:F;
   const ms=Object.keys(D[rep].meses||{}).sort(); const c=new Date(D.fecha_corte+'T12:00:00');
-  const delMes=m=>{const t=Core.totales(Core.filtrar(filasDe(rep,m),F));return [t.a,t.b]};
+  const delMes=m=>{const t=Core.totales(Core.filtrar(filasDe(rep,m),FM));return [t.a,t.b]};
   const serie=ms.map(delMes);
   const enCurso=!D[rep].MTD.periodo||D[rep].MTD.periodo==='CURRENT';
   const pM=enCurso?`${c.getFullYear()}${String(c.getMonth()+1).padStart(2,'0')}`:String(D[rep].MTD.periodo); /* cierre: el mes del MTD es el mes cerrado, no el de la fecha de corte */
@@ -540,37 +907,67 @@ function renderCV(){
   const y=+pM.slice(0,4);
   $('lgMes').innerHTML=`<span><i style="background:var(--s1)"></i>${y}</span><span><i style="background:var(--s2)"></i>${y-1}</span>${D[rep].MTD.periodo==='CURRENT'?'<span>* mes en curso, comparado contra los mismos días del año pasado</span>':''}`;
   barras('chMes',labs,[{l:String(y),d:serie.map(s=>s[0]),c:'--s1'},{l:String(y-1),d:serie.map(s=>s[1]),c:'--s2'}],false,v=>usd(v)+' USD');
+  renderAlertas(todas,rows,F,bs,rep);
   // Subterritorios
   const sub2=ordenar(grupos(rows,'subs').map(s=>({...s,k:s.k===SIN_CLAS?'(sin dato)':s.k,nv:(D.subterritorios[s.k]||{}).nivel||'',l:luz(s.act,s.ant)})),st.sS);
-  $('tbSub').innerHTML=thead([['k','Subterritorio'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['dv','Diferencia','n'],['a','Activos','n'],['prom','Promedio','n']],st.sS)+'<tbody>'+
-    sub2.map(s=>`<tr><td><span class="dot ${s.l}" title="${LUZT[s.l]}"></span><b>${s.k}</b><span class="tag">${s.nv}</span></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n ${s.dv>=0?'up':'down'}">${usd(s.dv)}</td><td class="n">${s.a}/${s.n}</td><td class="n">${usd(s.prom)}</td></tr>`).join('')+
+  $('tbSub').innerHTML=thead([['k','Subterritorio'],['act','Actual','n'],['ant',bs.corto,'n'],['p','Var.','n'],['dv','Diferencia','n'],['a','Activos','n'],['prom','Promedio','n']],st.sS)+'<tbody>'+
+    sub2.map(s=>`<tr><td><span class="dot ${s.l}" title="${LT[s.l]}"></span><b>${s.k}</b><span class="tag">${s.nv}</span></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n ${s.dv>=0?'up':'down'}">${usd(s.dv)}</td><td class="n">${s.a}/${s.n}</td><td class="n">${usd(s.prom)}</td></tr>`).join('')+
     `<tr class="tot"><td>Total</td><td class="n">${usd(A)}</td><td class="n">${usd(B)}</td><td class="n">${fp(p)}</td><td class="n">${usd(A-B)}</td><td class="n">${act}/${nVig}</td><td class="n">${usd(AC.promedio)}</td></tr></tbody>`;
   bindSort('tbSub','sS');
   // Compañías (la base común las agrupa por nombre; el líder da su subterritorio y nivel)
   const lider={};todas.forEach(x=>{lider[x.co]=lider[x.co]||(D.distribuidores[x.id]||{}).c||x.id});
   const comps=ordenar(grupos(rows,'cias').map(c=>{const i=lider[c.k]||'';return {...c,nom:cap(c.k),s:(D.companias[i]||{}).s||(D.distribuidores[i]||{}).s||'',nv:(D.distribuidores[i]||{}).nv||'',l:luz(c.act,c.ant)}}),st.sC);
-  const vc=comps.slice(0,st.topC);
-  $('tbComp').innerHTML=thead([['nom','Compañía'],['s','Subterritorio'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['a','Activos','n'],['prom','Promedio','n']],st.sC)+'<tbody>'+
+  const vc=comps.slice(0,PDF.todo?comps.length:st.topC);
+  $('tbComp').innerHTML=thead([['nom','Compañía'],['s','Subterritorio'],['act','Actual','n'],['ant',bs.corto,'n'],['p','Var.','n'],['a','Activos','n'],['prom','Promedio','n']],st.sC)+'<tbody>'+
     vc.map(c=>`<tr><td><span class="dot ${c.l}"></span><b>${esc(c.nom)}</b><span class="tag">${c.nv}</span></td><td>${c.s}</td><td class="n">${usd(c.act)}</td><td class="n mut">${usd(c.ant)}</td><td class="n">${fp(c.p)}</td><td class="n">${c.a}/${c.n}</td><td class="n">${usd(c.prom)}</td></tr>`).join('')+'</tbody>';
   bindSort('tbComp','sC');
   $('masComp').classList.toggle('hidden',comps.length<=12);
   $('masComp').textContent=st.topC<comps.length?`Ver las ${comps.length} compañías`:'Ver solo las primeras 12';
   // Sucursales
   const sucs=grupos(rows,'sucs').map(s=>({...s,k:s.k===Core.SIN_SUC?'Sin sucursal (bajas)':cap(s.k)})); const mx=Math.max(...sucs.map(s=>Math.max(s.act,0)),1);
-  $('tbSuc').innerHTML=thead([['k','Sucursal'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['a','Activos','n'],['w','Participación']])+'<tbody>'+
+  $('tbSuc').innerHTML=thead([['k','Sucursal'],['act','Actual','n'],['ant',bs.corto,'n'],['p','Var.','n'],['a','Activos','n'],['w','Participación']])+'<tbody>'+
     sucs.map(s=>`<tr><td><span class="dot ${luz(s.act,s.ant)}"></span><b>${esc(s.k)}</b></td><td class="n">${usd(s.act)}</td><td class="n mut">${usd(s.ant)}</td><td class="n">${fp(s.p)}</td><td class="n">${s.a}/${s.n}</td><td><span class="bar" style="width:${Math.max(2,s.act/mx*140)}px"></span> <span class="mut">${A>0?(s.act/A*100).toFixed(0):0}%</span></td></tr>`).join('')+'</tbody>';
   // Distribuidores (nombre y avisos de tu hoja; cifras de la base común)
   let dl=rows.map(x=>{const d=D.distribuidores[x.id]||{};return {id:x.id,n:d.n||d.pn||'?',nv:x.niv,cn:cap(x.co),s:x.st===SIN_CLAS?'':x.st,est:d.est||'',act:x.a,ant:x.b,p:pct(x.a,x.b),dv:x.a-x.b}});
-  const q=st.q.toLowerCase(); if(q)dl=dl.filter(x=>x.n.toLowerCase().includes(q)||x.id.includes(q));
+  const q=st.q.trim().toLowerCase(); if(q)dl=dl.filter(x=>x.n.toLowerCase().includes(q)||x.id.includes(q));
   const f={act:x=>x.act>0,sin:x=>x.act<=0,nuevo:x=>x.act>0&&x.ant<=0,cae:x=>x.ant>0&&x.act<x.ant,crece:x=>x.ant>0&&x.act>x.ant}[st.act]; if(f)dl=dl.filter(f);
-  ordenar(dl,st.sD); const vd=dl.slice(0,st.topD);
-  $('tbDist').innerHTML=thead([['id','#'],['n','Distribuidor'],['nv','Nivel'],['cn','Compañía'],['s','Subterritorio'],['act','Actual','n'],['ant','Año pasado','n'],['p','Var.','n'],['dv','Diferencia','n']],st.sD)+'<tbody>'+
+  ordenar(dl,st.sD); const topD=PDF.todo?dl.length:st.topD,vd=dl.slice(0,topD);
+  $('tbDist').innerHTML=thead([['id','#'],['n','Distribuidor'],['nv','Nivel'],['cn','Compañía'],['s','Subterritorio'],['act','Actual','n'],['ant',bs.corto,'n'],['p','Var.','n'],['dv','Diferencia','n']],st.sD)+'<tbody>'+
     vd.map(x=>`<tr><td class="mut">${x.id}</td><td>${esc(cap(x.n))}${x.est==='baja'?'<span class="tag">Baja</span>':x.est==='nuevo'?'<span class="tag nuevo">Falta en tu hoja</span>':''}</td><td class="mut">${x.nv}</td><td>${esc(x.cn)}</td><td>${x.s}</td><td class="n">${usd(x.act)}</td><td class="n mut">${usd(x.ant)}</td><td class="n">${x.act<=0&&x.ant<=0?'<span class="mut">—</span>':fp(x.p)}</td><td class="n ${x.dv>=0?'up':'down'}">${usd(x.dv)}</td></tr>`).join('')+'</tbody>';
-  $('cntDist').textContent=`${Math.min(st.topD,dl.length)} de ${dl.length} · USD`;
+  $('cntDist').textContent=`${Math.min(topD,dl.length)} de ${dl.length} · USD`;
+  $('fAct').querySelector('option[value="nuevo"]').textContent='Nuevos vs '+bs.largo;
   $('masDist').classList.toggle('hidden',dl.length<=25);
   $('masDist').textContent=st.topD<dl.length?`Ver los ${dl.length} distribuidores`:'Ver solo los primeros 25';
   bindSort('tbDist','sD');
+  listo();
 }
+
+// ---- Rankings y alertas (como en Compras): cuántos distribuidores hay de cada color y los que más pesan o se mueven
+const NIVEL_RK={ids:'Los distribuidores',cias:'Las compañías',subs:'Los subterritorios',sucs:'Las sucursales',nivs:'Los niveles'};
+function renderAlertas(todas,rows,F,bs,rep){
+  const cosa=rep==='compras'?'compras':'ventas',hizo=rep==='compras'?'compraron':'vendieron';
+  const rango=c=>c==='azul'?fmtUmbral(SEM.azul)+' o más':c==='rojo'?'menos de '+fmtUmbral(SEM.rojo):c==='plata'?(SEM.rojo===SEM.azul?'sin rango':'de '+fmtUmbral(SEM.rojo)+' a '+fmtUmbral(SEM.azul)):'sin '+cosa+' el '+bs.largo;
+  // El conteo no se achica al elegir un color: muestra siempre cuántos hay de cada uno
+  const base=st.sem.length?Core.filtrar(todas,{...F,sem:[]}):rows,cnt=Core.conteoSemaforo(base,SEM);
+  $('subAlertas').innerHTML='Distribuidores por color de su variación contra el '+bs.largo+'.<span class="pista"> Toca un color para ver solo esos.</span>';
+  $('semRow').innerHTML=Core.COLORES_SEM.map(c=>`<button type="button" class="sem ${SEM_CLASE[c]}" data-sem="${c}" aria-pressed="${st.sem.includes(c)}" title="Ver solo los distribuidores en ${SEM_TXT[c].toLowerCase()}"><span>${SEM_TXT[c]}<small>${esc(rango(c))}</small></span><b>${cnt[c]}</b></button>`).join('');
+  if(document.activeElement!==$('semAzul'))$('semAzul').value=SEM.azul;
+  if(document.activeElement!==$('semRojo'))$('semRojo').value=SEM.rojo;
+  const nivel=st.rkNivel,n=st.rkN,por=st.rkPor,items=Core.elementos(rows,nivel);
+  const nombre=x=>nivel==='ids'?cap((D.distribuidores[x.k]||{}).n||x.t):textoDe(nivel,x.k);
+  const en=por==='pct'?'porcentaje':'dólares';
+  const listas=[['top','Top '+n+' · más '+cosa,NIVEL_RK[nivel]+' con más '+cosa],['bottom','Bottom '+n+' · menos '+cosa,'Entre los que sí '+hizo],
+    ['subieron','Los que más subieron','Contra el '+bs.largo+', en '+en],['bajaron','Los que más bajaron','Contra el '+bs.largo+', en '+en]];
+  $('rkGrid').innerHTML=listas.map(([tipo,titulo,sub])=>{
+    const mov=tipo==='subieron'||tipo==='bajaron';
+    const filas=Core.ranking(items,{tipo,n,por}).map((x,i)=>{
+      const color=Core.semaforo(x.a,x.b,SEM),cl=SEM_CLASE[color],pc=x.pct===null?'sin base':fpt(x.pct);
+      const grande=!mov?usd(x.a):por==='pct'?pc:fmtDif(x.dif),chico=!mov?pc:por==='pct'?fmtDif(x.dif):pc;
+      return `<li><span class="pos">${i+1}</span><span class="nom" title="${esc(nombre(x))}${nivel==='ids'?' · '+esc(x.k):''} · ${SEM_TXT[color]}"><span class="dot ${cl}"></span>${esc(nombre(x))}</span><span class="val${mov?' v-'+cl:''}">${grande}<small class="v-${cl}">${chico}</small></span></li>`}).join('');
+    const vacio=tipo==='subieron'?'Nadie subió con estos filtros.':tipo==='bajaron'?'Nadie bajó con estos filtros.':'Sin '+cosa+' con estos filtros.';
+    return `<div class="rk" data-rk="${tipo}"><h3>${esc(titulo)}</h3><p class="rk-sub">${esc(sub)}</p>${filas?'<ol>'+filas+'</ol>':'<p class="vacio">'+vacio+'</p>'}</div>`}).join('');
+}
+function guardarSemaforo(cfg){SEM=Core.normalizarSemaforo(cfg);guardarLocal(SEM_KEY,SEM);render()}
 
 function barras(id,labels,series,horiz,fmt,stacked){
   if(charts[id])charts[id].destroy();
@@ -619,10 +1016,10 @@ function renderBonos(){
   const meses=Object.keys(BD).sort(),conc=Object.keys(CONC).filter(c=>meses.some(p=>(BD[p].conceptos||{})[c]));
   const sumC=(yy,c)=>meses.filter(p=>+p.slice(0,4)===yy&&+p.slice(4,6)<=m).reduce((s,p)=>s+((BD[p].conceptos||{})[c]||0),0);
   const pu=prev?pct(u.total,prev.total):null;
-  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(u.total)}<small>MXN</small></div>${prev?`<span class="pill ${luz(u.total,prev.total)}">${(pu>=0?'▲ ':'▼ ')+fpt(pu)}</span>`:''}</div>
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${usd(u.total)}<small>MXN</small></div>${prev?`<span class="pill ${luz0(u.total,prev.total)}">${(pu>=0?'▲ ':'▼ ')+fpt(pu)}</span>`:''}</div>
     <p class="contexto">Bono pagado por ${perL(u.periodo)}${prev?`, contra <b>${usd(prev.total)}</b> de ${perL(prev.periodo)}`:''}. En el año llevas <b>${usd(a1)}</b> (${fpt(pa)} contra enero a ${MESL[m-1]} de ${y-1}).</p></div>
     <div class="datos">${est?`<span><b>${usd(est.total)}</b> estimado de ${MESL[+String(est.periodo).slice(4,6)-1]} hasta hoy</span>`:''}<span><b>${usd(a1/m)}</b> promedio mensual ${y}</span><span><b>${usd(u.total_usd)}</b> USD (TC ${(+u.tc).toFixed(2)})</span></div></div>
-    <div class="semaforo">${conc.map(c=>{const a=sumC(y-1,c),v=sumC(y,c),pp=a?pct(v,a):null,l=luz(v,a);return `<div class="luz ${l}" style="cursor:default;background:var(--panel)"><span class="nom">${CONC[c][0]}</span><span class="val">${usd(v)}</span><span class="var">${l==='verde'?'▲':l==='nuevo'?'●':'▼'} ${pp===null?'Nuevo en '+y:fpt(pp)}</span><span class="ant">${usd(a)} en ene–${MES[m-1].toLowerCase()} ${y-1}</span></div>`}).join('')}</div>
+    <div class="semaforo">${conc.map(c=>{const a=sumC(y-1,c),v=sumC(y,c),pp=a?pct(v,a):null,l=luz0(v,a);return `<div class="luz ${l}" style="cursor:default;background:var(--panel)"><span class="nom">${CONC[c][0]}</span><span class="val">${usd(v)}</span><span class="var">${l==='azul'?'▲':l==='nuevo'?'●':'▼'} ${pp===null?'Nuevo en '+y:fpt(pp)}</span><span class="ant">${usd(a)} en ene–${MES[m-1].toLowerCase()} ${y-1}</span></div>`}).join('')}</div>
     <div class="claves"><span>Enero a ${MESL[m-1]} de ${y} contra el mismo tramo de ${y-1}, MXN con IVA</span></div>`;
   if(aviso)$('avisos').innerHTML=`<div class="aviso"><b>Aviso en tu estado de cuenta de ${perL(u.periodo)}:</b> ${esc(aviso)}. Tus compras personales de 3 de los últimos 4 meses están abajo del mínimo de $2,250 USD; afecta el ajuste de reserva.</div>`;
   $('lgB').innerHTML=conc.map(c=>`<span><i style="background:var(${CONC[c][1]})"></i>${CONC[c][0]}</span>`).join('');
@@ -671,7 +1068,8 @@ function renderFondo(){
 
 function renderRed(){
   const tot={},mtd={};D.compras.YTD.filas.forEach(f=>tot[f[0]]=f[1]+f[2]);D.compras.MTD.filas.forEach(f=>mtd[f[0]]=f[1]+f[2]);
-  const DD=D.distribuidores,ok=i=>{const d=DD[i]||{};return (!st.prem||d.pr===st.prem)&&(!st.sub||d.s===st.sub)};
+  refreshMS(filasDe('compras','YTD'));
+  const DD=D.distribuidores,ok=i=>{const d=DD[i]||{};return (!st.prem||d.pr===st.prem)&&(!st.subs.length||st.subs.includes(d.s))};
   const fv=(a,m)=>`<span class="val2">${usd(a)} <span class="mut">año</span> · ${usd(m)} <span class="mut">mes</span></span>`;
   const vig=Object.entries(DD).filter(([i,d])=>d.est!=='baja'&&ok(i));
   $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${vig.length}<small>distribuidores vigentes</small></div></div>
@@ -721,9 +1119,10 @@ function secciones(){
 function etiqueta(){
   const c=new Date(D.fecha_corte+'T12:00:00'),pc=String((D.compras.MTD||{}).periodo||''),corte=D.tipo_corte==='cierre'&&/^\d{6}$/.test(pc)?`Cierre de ${MESL[+pc.slice(4,6)-1]} ${pc.slice(0,4)}`:`Corte al ${c.getDate()} de ${MESL[c.getMonth()]} ${c.getFullYear()}`;
   let f=[];
-  if(st.tab==='compras'||st.tab==='ventas'){f.push($('fMes').selectedOptions[0]?.text||'');if(st.tab==='compras')f.push(st.tipo==='M'?'Solo mercancía':'Con premiums');
-    f.push(...[st.prem,st.sub,st.comp&&nomComp(st.comp),st.suc&&cap(st.suc)].filter(Boolean))}
-  if(st.tab==='red')f.push(...[st.prem,st.sub].filter(Boolean));
+  if(st.tab==='compras'||st.tab==='ventas'){f.push(nombrePeriodo());if(st.tab==='compras')f.push(st.tipo==='M'?'Solo mercancía':'Con premiums');
+    if(BASE_ACT==='anterior')f.push('contra el periodo anterior');
+    f.push(...filtroPartes())}
+  if(st.tab==='red')f.push(...[st.prem,resumenDim('subs',st.subs)].filter(Boolean));
   return {titulo:TABN[st.tab],sub:[corte,...f].filter(Boolean).join(' · '),mon:st.tab==='bonos'||st.tab==='fondo'?'Cifras en MXN':st.tab==='red'?'Compras en USD':'Cifras en USD'};
 }
 function abrirDescarga(){
@@ -795,24 +1194,276 @@ $('btnDesc').onclick=abrirDescarga;
 $('dlgNo').onclick=()=>$('dlg').close();
 $('dlgSi').onclick=descargar;
 document.querySelectorAll('#dlgFmt button').forEach(b=>b.onclick=()=>{st.fmt=b.dataset.v;document.querySelectorAll('#dlgFmt button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
-$('fMes').onchange=e=>{st.per=e.target.value;render()};
-$('fPrem').onchange=e=>{st.prem=e.target.value;llenarComp();render()};
-$('fSub').onchange=e=>{st.sub=e.target.value;llenarComp();render()};
-$('fSuc').onchange=e=>{st.suc=e.target.value;render()};
-$('fComp').onchange=e=>{st.comp=e.target.value;render()};
+buildMS();
+$('fMes').onchange=e=>{st.per=e.target.value;reintentar();render()};
+$('fContra').onchange=e=>{st.contra=e.target.value;render()};
+$('fDesde').onchange=e=>{st.desde=e.target.value;render()};
+$('fHasta').onchange=e=>{st.hasta=e.target.value;render()};
+$('mesesPills').onclick=e=>{const b=e.target.closest('.mes-pill');if(!b)return;const k=b.dataset.k;st.meses=st.meses.includes(k)?st.meses.filter(m=>m!==k):[...st.meses,k];render()};
+$('fPrem').onchange=e=>{st.prem=e.target.value;render()};
+$('chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.dim;st[k]=st[k].filter(v=>v!==c.dataset.v);render()};
 $('q').oninput=e=>{st.q=e.target.value;renderCV()};
 $('fAct').onchange=e=>{st.act=e.target.value;renderCV()};
 $('bMes').onchange=e=>{st.bMes=e.target.value;renderBonos()};
 $('masComp').onclick=()=>{st.topC=st.topC>12?12:999;renderCV()};
 $('masDist').onclick=()=>{st.topD=st.topD>25?25:9999;renderCV()};
 $('toggleF').onclick=()=>{const f=$('filtros');f.classList.toggle('abierto');$('toggleF').setAttribute('aria-expanded',f.classList.contains('abierto'))};
-$('limpiar').onclick=()=>{Object.assign(st,{per:'MTD',tipo:'MP',prem:'',sub:'',suc:'',comp:'',q:'',act:''});['fPrem','fSub','fSuc','fAct'].forEach(i=>$(i).value='');$('fMes').value='MTD';$('q').value='';llenarComp();render()};
+$('limpiar').onclick=()=>{Object.assign(st,{per:'MTD',contra:'anio',tipo:'MP',prem:'',subs:[],cias:[],sucs:[],sem:[],q:'',act:''});render()};
+// Rankings y alertas: color del semáforo como filtro, umbrales ajustables y qué ranking se ve
+$('semRow').onclick=e=>{const b=e.target.closest('.sem');if(!b)return;const c=b.dataset.sem;st.sem=st.sem.includes(c)?st.sem.filter(x=>x!==c):[...st.sem,c];render();
+  const otra=document.querySelector(`#semRow .sem[data-sem="${c}"]`);if(otra)otra.focus()};   /* el botón se volvió a pintar: conserva el foco */
+['semAzul','semRojo'].forEach(i=>{$(i).onchange=()=>{$(i).blur();guardarSemaforo({azul:$('semAzul').value,rojo:$('semRojo').value})}});
+$('semReset').onclick=()=>guardarSemaforo(null);
+$('fRkNivel').onchange=e=>{st.rkNivel=e.target.value;render()};
+$('fRkN').onchange=e=>{st.rkN=Number(e.target.value);render()};
+$('fRkPor').onchange=e=>{st.rkPor=e.target.value;render()};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render());
+
+// ------------------------------------------------------------------ la vista en el link
+// Pestaña, corte, periodo, filtros, rankings, orden y semáforo viajan después del # del link (Core.esquemaVista).
+// Sin # la página abre en lo de siempre: último corte, Compras, mes del corte, CHASEP Global. Así la abre la tarea.
+const LINK_PUBLICO='https://rp13588-eng.github.io/hycite-reportes/';
+const VISTA={lista:false};
+const L=Core.LEER,VB=Core.VISTA_BASE,esMes=v=>(/^\d{6}$/.test(v)?v:null);
+const ORD_DIST=['id','n','nv','cn','s','act','ant','p','dv'],ORD_SUB=['k','act','ant','p','dv','a','prom'],ORD_CIA=['nom','s','act','ant','p','a','prom'];
+const leerOrden=claves=>L.uno(v=>{const [k,d]=String(v).split('.');return claves.includes(k)&&(d==='asc'||d==='desc')?k+'.'+d:null});
+const aOrden=s=>s.k+'.'+(s.d<0?'desc':'asc'),deOrden=t=>{const [k,d]=t.split('.');return {k,d:d==='asc'?1:-1}};
+// Las claves de Compras que aquí aplican (Core.VISTA_BASE) más las propias: tab, corte, orden de las otras dos tablas y árbol
+const ESQ=Core.esquemaVista({
+  base:{tab:'compras',corte:'',per:'mes',mes:VB.mes,meses:VB.meses,desde:VB.desde,hasta:VB.hasta,contra:VB.contra,concepto:VB.concepto,
+    red:VB.red,subs:VB.subs,cias:VB.cias,sucs:VB.sucs,color:VB.color,estado:'',buscar:VB.buscar,nivel:VB.nivel,n:VB.n,por:VB.por,
+    orden:'act',dir:VB.dir,osub:'act.desc',ocia:'act.desc',arbol:'hoja',azul:VB.azul,rojo:VB.rojo},
+  leer:{tab:L.uno(L.de('compras','ventas','bonos','fondo','red')),corte:L.uno(v=>(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null)),
+    per:L.uno(L.de('mes','semana','meses','rango','ytd')),mes:L.uno(esMes),meses:L.lista(esMes),desde:L.uno(esMes),hasta:L.uno(esMes),
+    contra:L.uno(L.de('anio','anterior')),concepto:L.uno(L.de('MP','M')),red:L.uno(L.de('CHASEP','MEJAB')),subs:L.lista(),cias:L.lista(),sucs:L.lista(),
+    color:L.lista(v=>Core.COLORES_SEM.includes(v)),estado:L.uno(L.de('act','sin','nuevo','cae','crece')),buscar:L.uno(v=>String(v).trim().slice(0,80)),
+    nivel:L.uno(L.de('ids','cias','subs','sucs','nivs')),n:L.uno(v=>(['5','10','20'].includes(v)?Number(v):null)),por:L.uno(L.de('usd','pct')),
+    orden:L.uno(L.de(...ORD_DIST)),dir:L.uno(L.de('asc','desc')),osub:leerOrden(ORD_SUB),ocia:leerOrden(ORD_CIA),arbol:L.uno(L.de('hoja','portal')),
+    azul:L.uno(v=>v),rojo:L.uno(v=>v)},
+  despues:v=>({...v,...Core.normalizarSemaforo(v)})});
+const VG=Core.vistasPara(ESQ);
+function notaLink(txt,aviso){const n=$('notaLink');n.textContent=txt||'';n.classList.toggle('hidden',!txt);n.classList.toggle('info',!aviso)}
+// Lo que se ve ahora. El último corte y el mes del corte no se escriben: así la vista general deja el link limpio.
+function vistaActual(){
+  const t=TIPO_PER(st.per);
+  return {tab:st.tab,corte:$('selHist').value||'',per:t,mes:t==='mes'&&st.per!=='MTD'?st.per:'',meses:t==='meses'?[...st.meses].sort():[],
+    desde:t==='rango'?st.desde:'',hasta:t==='rango'?st.hasta:'',contra:t==='ytd'?'anio':st.contra,concepto:st.tipo,
+    red:st.prem,subs:st.subs,cias:st.cias,sucs:st.sucs,color:st.sem,estado:st.act,buscar:st.q.trim(),nivel:st.rkNivel,n:st.rkN,por:st.rkPor,
+    orden:st.sD.k,dir:st.sD.d<0?'desc':'asc',osub:aOrden(st.sS),ocia:aOrden(st.sC),arbol:st.red,azul:SEM.azul,rojo:SEM.rojo};
+}
+// Link para compartir: siempre lleva el corte (queda fijo aunque después llegue otro) y, si hay un filtro por color
+// del semáforo, también los umbrales con que se calculó.
+function linkDeLaVista(){
+  const txt=ESQ.aTexto({...vistaActual(),corte:D.fecha_corte},st.sem.length?{azul:null,rojo:null}:undefined);
+  const pagina=/^https?:$/.test(location.protocol)?location.origin+location.pathname:LINK_PUBLICO;
+  return pagina+(txt?'#'+txt:'');
+}
+// La barra de direcciones sigue a la vista: en la vista general queda limpia; lo demás se escribe después del #
+function sincronizarLink(){
+  if(!VISTA.lista)return;
+  const txt=ESQ.aTexto(vistaActual(),Core.normalizarSemaforo(leerLocal(SEM_KEY)));
+  if(location.hash.replace(/^#/,'')===txt)return;
+  try{history.replaceState(null,'',txt?'#'+txt:location.pathname+location.search)}catch(e){/* archivo local: se queda como está */}
+}
+async function aplicarVista(texto,de='del link'){
+  const v=ESQ.deTexto(texto),avisos=[];
+  let corte=v.corte;
+  if(corte&&HIST.idx.length&&HIST.idx[0].fecha===corte)corte='';   /* es el corte más reciente */
+  if(corte&&![...$('selHist').options].some(o=>o.value===corte)){avisos.push('el corte '+de+' ('+Core.fechaCorta(corte)+') ya no está en el historial');corte=''}
+  const per=v.per==='ytd'?'YTD':v.per==='mes'?(v.mes||'MTD'):v.per;
+  Object.assign(st,{tab:v.tab,per,meses:[...v.meses],desde:v.desde,hasta:v.hasta,contra:v.contra,tipo:v.concepto,prem:v.red,subs:[...v.subs],cias:[...v.cias],sucs:[...v.sucs],
+    sem:[...v.color],act:v.estado,q:v.buscar,rkNivel:v.nivel,rkN:v.n,rkPor:v.por,sD:{k:v.orden,d:v.dir==='asc'?1:-1},sS:deOrden(v.osub),sC:deOrden(v.ocia),red:v.arbol});
+  // Umbrales del semáforo: los del link valen solo para esta visita (no pisan los guardados en este equipo)
+  SEM=/(^|[#?&])(azul|rojo)=/.test(String(texto))?{azul:v.azul,rojo:v.rojo}:Core.normalizarSemaforo(leerLocal(SEM_KEY));
+  const pedidos=MS_DIMS.reduce((n,d)=>n+v[d].length,0);
+  $('selHist').value=corte;
+  await cargar(corte);
+  // Lo que este corte no trae se queda en lo más cercano, y se avisa
+  if(v.per==='mes'&&v.mes&&st.per!==v.mes&&!(st.per==='MTD'&&mesDelCorte()===v.mes))avisos.push('el mes '+de+' no está en este corte');
+  if(v.per==='meses'&&v.meses.some(k=>!st.meses.includes(k)))avisos.push('algún mes '+de+' no está en este corte');
+  if(v.per==='rango'&&(v.desde&&st.desde!==v.desde||v.hasta&&st.hasta!==v.hasta))avisos.push('el rango '+de+' no cabe en este corte');
+  const quedaron=MS_DIMS.reduce((n,d)=>n+st[d].length,0);
+  if(quedaron<pedidos)avisos.push((pedidos-quedaron)+(pedidos-quedaron===1?' filtro '+de+' no existe':' filtros '+de+' no existen')+' en este periodo');
+  notaLink(avisos.length?'Aviso '+de+': '+avisos.join('; ')+'. Se muestra lo más cercano.':'',true);
+}
+const mesDelCorte=()=>(Core.mesesDisponibles(D,'compras').find(x=>x.mtd)||{}).k||'';
+async function copiarTexto(texto){
+  try{await navigator.clipboard.writeText(texto);return true}catch(e){/* sin permiso o sin https: plan B */}
+  try{const ta=document.createElement('textarea');ta.value=texto;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
+}
+$('btnLink').onclick=async e=>{
+  const b=e.currentTarget,link=linkDeLaVista();
+  if(await copiarTexto(link)){notaLink('Link de esta vista copiado: ábrelo en el iPhone o en la Mac y verás lo mismo.');b.textContent='Link copiado';clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent='Copiar link'},2500)}
+  else notaLink('No pude copiarlo solo. Este es el link de la vista: '+link);
+};
+window.addEventListener('hashchange',()=>{if(VISTA.lista&&location.hash.replace(/^#/,'')!==ESQ.aTexto(vistaActual(),Core.normalizarSemaforo(leerLocal(SEM_KEY))))aplicarVista(location.hash)});
+// Cualquier cambio a mano en los filtros quita el aviso del link
+$('filtros').addEventListener('change',e=>{if(!e.target.closest('#vistasCaja'))notaLink('')});
+
+// ------------------------------------------------------------------ vistas guardadas
+// Una vista guardada = un nombre + el mismo texto que viaja en el link. Viven en este navegador (localStorage), con
+// llaves propias de esta página. Guardada con el último corte en pantalla, la vista no fija el corte: abre siempre el más nuevo.
+const VISTAS_KEY='interno.vistas',SYNC_KEY='interno.vistas.codigo';
+// Dirección del servicio que sincroniza las vistas entre equipos. Vacía = solo en este equipo y la sección de
+// sincronizar no se muestra. Debe ser una dirección propia de esta página (no la de Compras: cada página limpia las
+// vistas con su esquema). window.INTERNO_SYNC_URL existe solo para las pruebas automáticas.
+const SYNC_URL=(typeof window.INTERNO_SYNC_URL==='string'&&window.INTERNO_SYNC_URL)||'';
+let VISTAS=VG.normalizar(leerLocal(VISTAS_KEY));
+const SYNC={codigo:SYNC_URL?Core.normalizarCodigo(leerLocal(SYNC_KEY)):'',enCurso:null,pendiente:false,t:0,visto:false,ultima:0};
+const NOTA_VISTAS='Guarda pestaña, periodo, filtros, rankings y orden con un nombre. Quedan en este equipo.';
+const SIN_ALMACEN=' Este navegador no deja guardar: dura solo mientras la página siga abierta.';
+const textoParaGuardar=()=>ESQ.aTexto(vistaActual());
+const vistaElegida=()=>VG.visibles(VISTAS).find(v=>v.k===$('fVista').value)||null;
+function notaVistas(txt,aviso,deshacer){$('notaVistasTxt').textContent=txt||NOTA_VISTAS;$('notaVistas').classList.toggle('aviso',!!aviso);const b=$('btnVistaDeshacer');b.hidden=!deshacer;b.onclick=deshacer||null}
+function pintarVistas(elegida){
+  const vis=VG.visibles(VISTAS),s=$('fVista'),antes=elegida===undefined?s.value:elegida;
+  s.innerHTML='';s.appendChild(new Option(vis.length?'Elegir vista…':'Todavía no hay vistas',''));vis.forEach(v=>s.appendChild(new Option(v.nombre,v.k)));
+  s.value=vis.some(v=>v.k===antes)?antes:'';
+  $('vistasTitulo').textContent='Vistas guardadas'+(vis.length?' ('+vis.length+')':'');
+  $('btnVistaRenombrar').disabled=$('btnVistaBorrar').disabled=!s.value;
+}
+// Todo cambio a las vistas pasa por aquí: se guarda en este equipo, se repinta y, si hay código, se sincroniza
+function cambiarVistas(nuevas,elegida){VISTAS=nuevas;const ok=guardarLocal(VISTAS_KEY,VISTAS);pintarVistas(elegida);programarSync();return ok}
+$('vistasTitulo').onclick=()=>{const c=$('vistasCaja');c.hidden=!c.hidden;$('vistasTitulo').setAttribute('aria-expanded',String(!c.hidden));
+  $('filtros').classList.toggle('suelto',!c.hidden);if(!c.hidden)c.scrollIntoView({block:'nearest'})};
+$('fVista').onchange=async()=>{
+  const v=vistaElegida();$('btnVistaRenombrar').disabled=$('btnVistaBorrar').disabled=!v;
+  if(!v){$('vistaNombre').value='';return notaVistas('')}
+  $('vistaNombre').value=v.nombre;notaVistas('Abriendo «'+v.nombre+'»…');
+  await aplicarVista(v.texto,'de la vista guardada');
+  if($('fVista').value===v.k)notaVistas('Vista «'+v.nombre+'» abierta.');
+};
+$('btnVistaGuardar').onclick=()=>{
+  const e0=vistaElegida(),nombre=$('vistaNombre').value.trim()||(e0?e0.nombre:'');
+  const r=VG.guardar(VISTAS,nombre,textoParaGuardar(),Date.now());
+  if(!r.ok){if(r.error==='nombre')$('vistaNombre').focus();return notaVistas(r.error==='llena'?'Ya hay 60 vistas guardadas: borra alguna para guardar otra.':'Escribe un nombre para la vista.',true)}
+  const ok=cambiarVistas(r.vistas,r.clave),v=vistaElegida();$('vistaNombre').value=v?v.nombre:nombre;
+  notaVistas((r.nueva?'Vista «'+nombre+'» guardada.':'Vista «'+nombre+'» actualizada con lo que ves ahora.')+(ok?'':SIN_ALMACEN),!ok);
+};
+$('btnVistaRenombrar').onclick=()=>{
+  const e0=vistaElegida();if(!e0)return;
+  const r=VG.renombrar(VISTAS,e0.k,$('vistaNombre').value,Date.now());
+  if(!r.ok){$('vistaNombre').focus();return notaVistas(r.error==='existe'?'Ya hay otra vista con ese nombre.':'Escribe el nombre nuevo de la vista.',true)}
+  const ok=cambiarVistas(r.vistas,r.clave),v=vistaElegida();
+  notaVistas('La vista «'+e0.nombre+'» ahora se llama «'+(v?v.nombre:$('vistaNombre').value.trim())+'».'+(ok?'':SIN_ALMACEN),!ok);
+};
+$('btnVistaBorrar').onclick=()=>{
+  const e0=vistaElegida();if(!e0)return;
+  cambiarVistas(VG.borrar(VISTAS,e0.k,Date.now()),'');$('vistaNombre').value='';
+  notaVistas('Vista «'+e0.nombre+'» borrada.',false,()=>{
+    const r=VG.guardar(VISTAS,e0.nombre,e0.texto,Date.now());
+    if(!r.ok)return notaVistas('No pude regresar la vista: ya hay 60 guardadas.',true);
+    cambiarVistas(r.vistas,r.clave);$('vistaNombre').value=e0.nombre;notaVistas('Vista «'+e0.nombre+'» de regreso.')});
+};
+// --- sincronizar entre equipos con un código (solo si hay servicio: SYNC_URL)
+const horaCorta=()=>new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+const ERROR_SYNC={red:'Sin conexión: las vistas siguen guardadas en este equipo y se sincronizan cuando vuelva.',
+  servidor:'El servicio de sincronización no respondió bien. Las vistas siguen guardadas en este equipo.',codigo:'El servicio no aceptó el código.',
+  no_existe:'Ese código no existe. Revisa que esté escrito igual que en el otro equipo.',apagada:'La sincronización no está disponible.'};
+function pintarSync(txt,aviso){
+  if(!SYNC_URL)return;
+  const hay=!!SYNC.codigo;$('vistasSync').hidden=false;
+  ['btnSyncCrear','syncCampo','btnSyncUsar'].forEach(i=>{$(i).hidden=hay});['btnSyncAhora','btnSyncVer','btnSyncQuitar'].forEach(i=>{$(i).hidden=!hay});
+  if(!hay)SYNC.visto=false;
+  $('btnSyncVer').textContent=SYNC.visto?'Ocultar mi código':'Ver mi código';
+  const n=$('syncEstado');
+  n.textContent=txt||(hay?'Este equipo sincroniza sus vistas con tus otros equipos.':'Para ver las mismas vistas en el iPhone y en la Mac: crea un código en un equipo y escríbelo en el otro.');
+  n.classList.toggle('aviso',!!aviso);
+  if(hay&&SYNC.visto){const c=document.createElement('code');c.textContent=SYNC.codigo;n.append(' Tu código: ',c,'. Quien lo tenga puede ver y cambiar estas vistas.')}
+}
+// nuevo = código que todavía no es el de este equipo (recién creado o escrito a mano): se adopta solo si el servicio responde bien
+async function sincronizar({nuevo,debeExistir}={}){
+  const codigo=nuevo||SYNC.codigo;
+  if(!SYNC_URL||!codigo)return null;
+  if(SYNC.enCurso){SYNC.pendiente=true;return SYNC.enCurso}
+  pintarSync('Sincronizando…');
+  SYNC.enCurso=VG.sincronizar({url:SYNC_URL,codigo,vistas:VISTAS,pedir:(u,o)=>fetch(u,o),debeExistir});
+  let r;try{r=await SYNC.enCurso}catch(e){r={ok:false,error:'servidor',vistas:VISTAS}}
+  SYNC.enCurso=null;SYNC.ultima=Date.now();
+  // Lo que se haya guardado aquí mientras llegaba la respuesta no se pierde: se junta con lo que llegó
+  const juntas=VG.fusionar(VISTAS,r.vistas);
+  if(JSON.stringify(juntas)!==JSON.stringify(VG.fusionar(VISTAS,[]))){VISTAS=juntas;guardarLocal(VISTAS_KEY,VISTAS);pintarVistas()}
+  if(r.ok&&nuevo){SYNC.codigo=Core.normalizarCodigo(nuevo);guardarLocal(SYNC_KEY,SYNC.codigo);$('syncCodigo').value=''}
+  pintarSync(r.ok?'Vistas sincronizadas · '+horaCorta():ERROR_SYNC[r.error]||ERROR_SYNC.servidor,!r.ok);
+  if(SYNC.pendiente){SYNC.pendiente=false;programarSync()}
+  return r;
+}
+function programarSync(){if(!SYNC_URL||!SYNC.codigo)return;clearTimeout(SYNC.t);SYNC.t=setTimeout(sincronizar,1500)}
+$('btnSyncCrear').onclick=async()=>{
+  let codigo='';try{codigo=Core.nuevoCodigo(crypto.getRandomValues(new Uint8Array(64)))}catch(e){codigo=''}
+  if(!codigo)return pintarSync('Este navegador no pudo crear un código.',true);
+  const r=await sincronizar({nuevo:codigo});
+  if(r&&r.ok){SYNC.visto=true;pintarSync('Código creado. Escríbelo en tu otro equipo, en «Código de otro equipo».')}
+};
+$('btnSyncUsar').onclick=async()=>{
+  const codigo=Core.normalizarCodigo($('syncCodigo').value);
+  if(!codigo){$('syncCodigo').focus();return pintarSync('Ese código no tiene la forma correcta: son 20 letras y números en 4 grupos.',true)}
+  await sincronizar({nuevo:codigo,debeExistir:true});
+};
+$('btnSyncAhora').onclick=()=>sincronizar();
+$('btnSyncVer').onclick=()=>{SYNC.visto=!SYNC.visto;pintarSync()};
+$('btnSyncQuitar').onclick=()=>{clearTimeout(SYNC.t);SYNC.codigo='';try{localStorage.removeItem(SYNC_KEY)}catch(e){/* sin almacenamiento */}
+  pintarSync('Este equipo ya no sincroniza. Sus vistas se quedan aquí; en tus otros equipos no cambia nada.')};
+// Al volver a la página (por ejemplo, al reabrir el iPhone) se traen los cambios hechos en el otro equipo
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SYNC.codigo&&Date.now()-SYNC.ultima>60000)sincronizar()});
+pintarVistas();notaVistas('');pintarSync();
+if(SYNC.codigo)sincronizar();
+
+// ------------------------------------------------------------------ PDF de la vista (por impresión)
+const PDF_ANCHO=1280,PDF_ALTO_MAX=18000,PDF_ANCHO_HOJA=690;   /* px; más alto que eso ya no cabe en una hoja de PDF: va en hojas carta */
+const redibujar=()=>Object.values(charts).forEach(c=>{try{c.resize()}catch(e){/* gráfica de otra pestaña */}});
+const enHojas=()=>{const c=document.documentElement.classList;return c.contains('pdf-vista')&&!c.contains('pdf-una-hoja')};
+const dibujarParaPapel=()=>{if(!enHojas())return redibujar();
+  Object.values(charts).forEach(c=>{try{if(c.canvas.offsetParent)c.resize(PDF_ANCHO_HOJA,c.canvas.parentNode.clientHeight||240)}catch(e){/* gráfica de otra pestaña */}})};
+const dosCuadros=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+// Deja la página lista para el "PDF de esta vista": resumen, rankings y tablas completas con los filtros puestos, sin
+// controles. Devuelve 'una-hoja' (hoja del tamaño del contenido) u 'hojas' (carta, en pantallas angostas o tablas enormes).
+async function prepararPdfVista(){
+  const html=document.documentElement,cv=st.tab==='compras'||st.tab==='ventas';
+  // Se decide ANTES de tocar la página: en el celular, al soltar la tabla, el navegador reporta un ancho mayor
+  const ancha=matchMedia('(min-width: 901px)').matches;
+  html.classList.add('imprime','pdf-vista');
+  if(!PDF.titulo)PDF.titulo=document.title;
+  const E=etiqueta();
+  document.title='CHASEP interno · '+E.titulo+' · '+E.sub;
+  $('pdfSub').textContent=E.titulo+' · '+E.sub+' · '+E.mon;
+  if(cv&&!PDF.todo){PDF.todo=true;renderCV()}
+  // La búsqueda y el filtro de actividad de la tabla no se ven en el PDF (van sin controles): se dicen con letra
+  $('pdfDist').textContent=cv?[st.q.trim()?'Búsqueda: «'+st.q.trim()+'»':'',st.act?$('fAct').selectedOptions[0].text:'',$('cntDist').textContent.replace(/^.*de (\d+).*$/,'$1')+' distribuidores en la tabla'].filter(Boolean).join(' · '):'';
+  let modo='hojas';
+  if(ancha){
+    html.classList.add('pdf-una-hoja');redibujar();await dosCuadros();
+    const alto=Math.ceil(Math.max(document.body.scrollHeight,document.body.getBoundingClientRect().height))+2;
+    if(alto<=PDF_ALTO_MAX){
+      if(PDF.estilo)PDF.estilo.remove();
+      PDF.estilo=document.createElement('style');PDF.estilo.textContent='@page { size: '+PDF_ANCHO+'px '+alto+'px; margin: 0; }';
+      document.head.appendChild(PDF.estilo);modo='una-hoja';
+    }else html.classList.remove('pdf-una-hoja');
+  }
+  // En hojas carta la gráfica se dibuja del ancho del papel: la impresión no avisa a tiempo del cambio de ancho
+  dibujarParaPapel();await dosCuadros();
+  return modo;
+}
+function terminarPdfVista(){
+  document.documentElement.classList.remove('imprime','pdf-vista','pdf-una-hoja');
+  if(PDF.estilo){PDF.estilo.remove();PDF.estilo=null}
+  if(PDF.titulo){document.title=PDF.titulo;PDF.titulo=''}
+  if(PDF.todo){PDF.todo=false;render()}
+  redibujar();
+}
+$('btnPdf').onclick=async()=>{await prepararPdfVista();window.print()};
+// Cualquier impresión (el botón o ⌘P): las tablas salen sin caja con scroll y las gráficas al tamaño del papel
+window.addEventListener('beforeprint',()=>{document.documentElement.classList.add('imprime');dibujarParaPapel()});
+window.addEventListener('afterprint',terminarPdfVista);
+
 (async()=>{
-  try{const idx=await (await fetch('data/historial/index.json?v='+Date.now())).json();
-    $('selHist').innerHTML=idx.map((x,i)=>`<option value="${i?x.fecha:''}">${x.fecha}${x.tipo==='cierre'?' · cierre':''}</option>`).join('');
-    $('selHist').onchange=e=>cargar(e.target.value);}catch(e){}
-  cargar('');
+  try{HIST.idx=await (await fetch('data/historial/index.json?v='+Date.now())).json();
+    $('selHist').innerHTML=HIST.idx.map((x,i)=>`<option value="${i?x.fecha:''}">${x.fecha}${x.tipo==='cierre'?' · cierre':''}</option>`).join('');
+    $('selHist').onchange=e=>cargar(e.target.value);}catch(e){HIST.idx=[]}
+  // Con una vista en el link (después del #) se abre esa vista; sin ella, la de siempre
+  if(location.hash.length>1)await aplicarVista(location.hash); else await cargar('');
+  VISTA.lista=true;sincronizarLink();
 })();
 </script>
 </body>

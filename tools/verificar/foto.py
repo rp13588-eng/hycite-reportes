@@ -4,6 +4,8 @@
 Abre la página (local o publicada) como la abre Alejandro, recorre cada corte del historial, las pestañas
 Compras, Ventas y Mi red, y un juego fijo de filtros; guarda en un JSON lo que se lee en pantalla: total,
 variación, semáforo, tablas completas y la gráfica mes a mes. No calcula nada: solo copia lo que la página pinta.
+Si la página trae los periodos nuevos (semana, varios meses, rango y "contra el periodo anterior") también los
+lee, con el aviso que salga en pantalla y contra qué dice la página que compara.
 
 Sirve para dos cosas:
   1. Antes de un cambio se guarda la foto "antes"; después, `comparar_fotos.py` dice qué cifra cambió.
@@ -13,6 +15,7 @@ Uso:  foto.py <url de la página> <salida.json> [--cortes N] [--captura carpeta]
 Bonos y Fondo no entran: van cifrados con el PIN de Alejandro y aquí no se abren.
 """
 import json
+import re
 import sys
 
 LEER = r"""
@@ -37,6 +40,15 @@ LEER = r"""
 }
 """
 
+# Para los periodos nuevos: el aviso en pantalla y el encabezado de la base ("Año pasado" o "Periodo anterior")
+LEER_BASE = r"""
+() => {
+  const txt = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : '');
+  return { avisos: txt(document.getElementById('avisos')),
+           base: txt(document.querySelector('#tbSub thead th:nth-child(3)')).replace(/[↑↓]/g, '').trim() };
+}
+"""
+
 LEER_RED = r"""
 () => {
   const txt = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : '');
@@ -57,11 +69,18 @@ def esperar_corte(pag, fecha):
                               || document.body.dataset.corte === f; } catch (e) { return false; } }""",
         arg=fecha, timeout=30000)
     pag.wait_for_selector('#resumen .big', timeout=30000)
+    quieto(pag)
+
+
+def quieto(pag):
+    """La página avisa mientras lee un corte del historial (la semana lo necesita): se espera a que termine."""
+    pag.wait_for_timeout(40)
+    pag.wait_for_function('() => !document.body.dataset.ocupado', timeout=30000)
 
 
 def poner(pag, selector, valor):
     pag.select_option(selector, valor)
-    pag.wait_for_timeout(40)
+    quieto(pag)
 
 
 def abrir_todo(pag):
@@ -74,7 +93,65 @@ def abrir_todo(pag):
 
 def limpiar(pag):
     pag.click('#limpiar', force=True)
-    pag.wait_for_timeout(40)
+    quieto(pag)
+
+
+def periodos_nuevos(pag, pestana, out):
+    """Semana, varios meses, rango y "contra el periodo anterior". Si la página no los trae, no agrega nada."""
+    if not pag.locator('#fMes option[value="semana"]').count():
+        return
+
+    def leer(nombre):
+        d = pag.evaluate(LEER)
+        out[nombre] = {**{k: d[k] for k in ('total', 'variacion', 'contexto', 'datos', 'sub')}, **pag.evaluate(LEER_BASE)}
+
+    def variantes(nombre, redes=True):
+        leer(nombre)
+        if redes:
+            for red in ('CHASEP', 'MEJAB'):
+                poner(pag, '#fPrem', red)
+                leer(f'{nombre} · {red}')
+            poner(pag, '#fPrem', '')
+        if pestana == 'compras' and redes:
+            pag.click('#segTipo button[data-v="M"]')
+            quieto(pag)
+            leer(f'{nombre} · solo mercancía')
+            pag.click('#segTipo button[data-v="MP"]')
+            quieto(pag)
+        poner(pag, '#fContra', 'anterior')
+        leer(f'{nombre} · contra periodo anterior')
+        poner(pag, '#fContra', 'anio')
+
+    limpiar(pag)
+    poner(pag, '#fMes', 'semana')
+    variantes('semana')
+    # meses cerrados que trae el corte (el mes en curso lleva "(al …)" en su botón)
+    pildoras = pag.eval_on_selector_all('#mesesPills .mes-pill', 'bs => bs.map(b => [b.dataset.k, b.textContent])')
+    cerrados = [k for k, texto in pildoras if '(al' not in texto]
+    if len(cerrados) >= 2:
+        quiero = cerrados[-2:]
+        poner(pag, '#fMes', 'meses')
+        for k, _ in pildoras:
+            puesto = pag.get_attribute(f'#mesesPills .mes-pill[data-k="{k}"]', 'aria-pressed') == 'true'
+            if puesto != (k in quiero):
+                pag.click(f'#mesesPills .mes-pill[data-k="{k}"]')
+                quieto(pag)
+        variantes('meses ' + '+'.join(quiero))
+        desde, hasta = cerrados[-3] if len(cerrados) >= 3 else cerrados[0], cerrados[-1]
+        poner(pag, '#fMes', 'rango')
+        poner(pag, '#fDesde', desde)
+        poner(pag, '#fHasta', hasta)
+        variantes(f'rango {desde}-{hasta}', redes=False)
+    if cerrados:
+        ultimo = cerrados[-1]
+        opciones = pag.eval_on_selector_all('#fMes option', 'os => os.map(o => o.value)')
+        en_curso = any('(al' in texto for _, texto in pildoras)
+        valor = ultimo if ultimo in opciones else None if en_curso else 'MTD'    # en el cierre, el mes del corte ya cerró
+        if valor:
+            poner(pag, '#fMes', valor)
+            poner(pag, '#fContra', 'anterior')
+            leer(f'mes {ultimo} · contra periodo anterior')
+    limpiar(pag)
 
 
 def foto_pestana(pag, pestana):
@@ -109,7 +186,7 @@ def foto_pestana(pag, pestana):
         leer('año a la fecha · solo mercancía')
         limpiar(pag)
     for valor, texto in meses:
-        if valor in ('MTD', 'YTD'):
+        if not re.match(r'^\d{6}$', valor):                   # solo los meses; el año, la semana y los demás van aparte
             continue
         poner(pag, '#fMes', valor)
         leer(f'mes {valor}', completo=False)
@@ -117,6 +194,7 @@ def foto_pestana(pag, pestana):
         leer(f'mes {valor} · CHASEP', completo=False)
         poner(pag, '#fPrem', '')
     limpiar(pag)
+    periodos_nuevos(pag, pestana, out)
     return out
 
 
