@@ -46,6 +46,52 @@ def luz(p):
     return "azul" if p >= SEMAFORO["azul"] else "rojo" if p < SEMAFORO["rojo"] else "plata"
 
 
+REDES = ("CHASEP Global", "CHASEP", "MEJAB")
+RAIZ_CHASEP, RAIZ_MEJAB = "13588", "29365"
+
+
+def red_de(i, dist):
+    """La red de un distribuidor, igual que el dashboard: la de la hoja (pr) y, si falta, subiendo por sus
+    patrocinadores (p) hasta 29365 (MEJAB) o 13588 (CHASEP). None si la cadena no llega a ninguna."""
+    pr = (dist.get(i) or {}).get("pr")
+    if pr in ("CHASEP", "MEJAB"):
+        return pr
+    vistos, cur = set(), i
+    while cur and cur not in vistos:
+        if cur == RAIZ_MEJAB:
+            return "MEJAB"
+        if cur == RAIZ_CHASEP:
+            return "CHASEP"
+        vistos.add(cur)
+        cur = (dist.get(cur) or {}).get("p") or ""
+    return None
+
+
+def _pct_linea(a, b):
+    if not b:
+        return "—"
+    r = round((a / b - 1) * 100, 1)
+    return ("+" if r > 0 else "-" if r < 0 else "") + f"{abs(r):.1f}%"
+
+
+def linea_redes(d):
+    """Las tres redes del corte: compras del año a la fecha (mercancía + premiums) contra el año anterior.
+    -> (redes {nombre: [año, año anterior]}, línea para el indicador y el pie de la tarjeta, aviso).
+    Si las redes no suman CHASEP Global, no hay línea y el aviso dice cuánto falta."""
+    dist = d.get("distribuidores") or {}
+    t = {n: [0.0, 0.0] for n in REDES}
+    for r in d["compras"]["YTD"]["filas"]:
+        for n in ("CHASEP Global", red_de(str(r[0]), dist)):
+            if n in t:
+                t[n][0] += r[1] + r[2]
+                t[n][1] += r[4] + r[5]
+    falta = [t["CHASEP Global"][k] - t["CHASEP"][k] - t["MEJAB"][k] for k in (0, 1)]
+    if max(abs(x) for x in falta) > 1:
+        return t, None, (f"Las redes no suman CHASEP Global: hay ${falta[0]:,.0f} de este año y ${falta[1]:,.0f} "
+                         "del año anterior sin red (ni CHASEP ni MEJAB).")
+    return t, " · ".join(f"{n}: ${round(t[n][0]):,} ({_pct_linea(*t[n])})" for n in REDES), None
+
+
 def periodo_label(d):
     per = d["compras"]["MTD"].get("periodo")
     if per and per != "CURRENT":
@@ -105,8 +151,11 @@ def calcular(d):
     est = (d.get("bono_estimado") or [{}])[0]
     fondo = sorted(d.get("fondo", []), key=lambda x: -x["periodo"])
     f0 = fondo[0] if fondo else None
-    avisos = d.get("errores", [])
-    return dict(y=y, m=m, cierre=cierre, titulo=titulo, mes_txt=mes_txt, k=k, filas_sub=filas_sub, suben=suben, bajan=bajan,
+    avisos = list(d.get("errores", []))
+    redes, linea, aviso_redes = linea_redes(d)
+    if aviso_redes:
+        avisos.append(aviso_redes)
+    return dict(redes=redes, linea_redes=linea, y=y, m=m, cierre=cierre, titulo=titulo, mes_txt=mes_txt, k=k, filas_sub=filas_sub, suben=suben, bajan=bajan,
                 bonos=bonos[:6], est=est, fondo=fondo[:6], avisos=avisos, fecha_corte=d["fecha_corte"], generado=d.get("generado", ""))
 
 
@@ -257,6 +306,7 @@ def texto_resumen(A):
     t = [f"📊 *Reporte Hycite CHASEP · {titulo}*",
          f"Compras {mes_txt}: {usd(k['MTD']['mp'])} USD ({fp(pct(k['MTD']['mp'], k['MTD']['pmp']))}) · solo mercancía {usd(k['MTD']['m'])} ({fp(pct(k['MTD']['m'], k['MTD']['pm']))})",
          f"Compras año: {usd(k['YTD']['mp'])} ({fp(pct(k['YTD']['mp'], k['YTD']['pmp']))}) · solo mercancía {usd(k['YTD']['m'])} ({fp(pct(k['YTD']['m'], k['YTD']['pm']))})",
+         A.get("linea_redes") or "",
          f"Ventas mes: {usd(k['MTD']['v'])} ({fp(pct(k['MTD']['v'], k['MTD']['pv']))}) · año {usd(k['YTD']['v'])} ({fp(pct(k['YTD']['v'], k['YTD']['pv']))})",
          "▲ Crecen: " + ("; ".join(linea(x) for x in suben) or "ninguno"),
          "▼ Caen: " + ("; ".join(linea(x) for x in bajan) or "ninguno"),
@@ -299,11 +349,17 @@ def main():
         with open(a[a.index("--agg-in") + 1]) as f:
             A = json.load(f)
     else:
-        d = json.load(open(os.path.join(ROOT, "data", "latest.json")))
+        with open(os.path.join(ROOT, "data", "latest.json")) as f:
+            d = json.load(f)
         pv = os.path.join(ROOT, "out", "privado.json")  # bonos y fondo en claro (solo local)
         if os.path.exists(pv):
             d.update(json.load(open(pv)))
         A = calcular(d)
+    if "--linea" in a:  # solo la línea de las tres redes (indicador y pie de la tarjeta), sin Playwright
+        if not A.get("linea_redes"):
+            return "ERROR: no hay línea de redes: " + "; ".join(x for x in A.get("avisos", []) if "CHASEP Global" in x)
+        print(A["linea_redes"])
+        return
     if "--agg-out" in a:  # solo calcula (sin Playwright), p. ej. en la Mac
         with open(a[a.index("--agg-out") + 1], "w") as f:
             json.dump(A, f, ensure_ascii=False, separators=(",", ":"))
