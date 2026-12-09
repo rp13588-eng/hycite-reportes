@@ -242,7 +242,7 @@ class CifrasYContrato(unittest.TestCase):
     def test_el_agregado_que_intercambia_la_tarea_conserva_sus_llaves(self):
         A = R.calcular(corte())
         self.assertEqual(set(A), {'y', 'm', 'cierre', 'titulo', 'mes_txt', 'k', 'filas_sub', 'suben', 'bajan', 'bonos',
-                                  'est', 'fondo', 'avisos', 'fecha_corte', 'generado', 'redes', 'linea_redes'})
+                                  'est', 'fondo', 'avisos', 'fecha_corte', 'generado', 'redes', 'linea_redes', 'linea_mes'})
         self.assertEqual(R.html_reporte(json.loads(json.dumps(A))), R.html_reporte(A))   # ida y vuelta por --agg-out / --agg-in
 
     def test_agg_out_solo_calcula_y_agg_in_lo_lee(self):

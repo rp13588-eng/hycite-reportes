@@ -74,22 +74,38 @@ def _pct_linea(a, b):
     return ("+" if r > 0 else "-" if r < 0 else "") + f"{abs(r):.1f}%"
 
 
-def linea_redes(d):
-    """Las tres redes del corte: compras del año a la fecha (mercancía + premiums) contra el año anterior.
+def etiqueta_periodo(d, per="YTD"):
+    """El periodo que va junto a lo grande de la línea. Año a la fecha: "al 7 dic" (corte semanal) o "ene-nov"
+    (cierre de mes). Mes: "nov" (cierre) o "dic al día 7" (semanal, va parcial)."""
+    y, m = periodo_label(d)
+    cierre = d.get("tipo_corte") == "cierre"
+    dia, mes_corte = int(d["fecha_corte"][8:]), MES[int(d["fecha_corte"][5:7]) - 1][:3]
+    if per == "MTD":
+        return MES[m - 1][:3] if cierre else f"{mes_corte} al día {dia}"
+    if cierre:
+        return "ene" if m == 1 else f"ene-{MES[m - 1][:3]}"
+    return f"al {dia} {mes_corte}"
+
+
+def linea_redes(d, per="YTD"):
+    """Las tres redes del corte: compras con premiums contra el año anterior. per="YTD" es el año a la fecha;
+    per="MTD" es el mes del corte (en un cierre, el mes cerrado contra el mismo mes del año anterior).
     -> (redes {nombre: [año, año anterior]}, línea para el indicador y el pie de la tarjeta, aviso).
     Si las redes no suman CHASEP Global, no hay línea y el aviso dice cuánto falta."""
     dist = d.get("distribuidores") or {}
     t = {n: [0.0, 0.0] for n in REDES}
-    for r in d["compras"]["YTD"]["filas"]:
+    for r in d["compras"][per]["filas"]:
         for n in ("CHASEP Global", red_de(str(r[0]), dist)):
             if n in t:
                 t[n][0] += r[1] + r[2]
                 t[n][1] += r[4] + r[5]
     falta = [t["CHASEP Global"][k] - t["CHASEP"][k] - t["MEJAB"][k] for k in (0, 1)]
     if max(abs(x) for x in falta) > 1:
-        return t, None, (f"Las redes no suman CHASEP Global: hay ${falta[0]:,.0f} de este año y ${falta[1]:,.0f} "
-                         "del año anterior sin red (ni CHASEP ni MEJAB).")
-    return t, " · ".join(f"{n}: ${round(t[n][0]):,} ({_pct_linea(*t[n])})" for n in REDES), None
+        cual = "del mes" if per == "MTD" else "del año"
+        return t, None, (f"Las redes no suman CHASEP Global en las compras {cual}: hay ${falta[0]:,.0f} de este año y "
+                         f"${falta[1]:,.0f} del año anterior sin red (ni CHASEP ni MEJAB).")
+    nombre = lambda n: f"{n} {etiqueta_periodo(d, per)}" if n == REDES[0] else n
+    return t, " · ".join(f"{nombre(n)}: ${round(t[n][0]):,} ({_pct_linea(*t[n])})" for n in REDES), None
 
 
 def periodo_label(d):
@@ -153,9 +169,9 @@ def calcular(d):
     f0 = fondo[0] if fondo else None
     avisos = list(d.get("errores", []))
     redes, linea, aviso_redes = linea_redes(d)
-    if aviso_redes:
-        avisos.append(aviso_redes)
-    return dict(redes=redes, linea_redes=linea, y=y, m=m, cierre=cierre, titulo=titulo, mes_txt=mes_txt, k=k, filas_sub=filas_sub, suben=suben, bajan=bajan,
+    _, linea_mes, aviso_mes = linea_redes(d, "MTD")
+    avisos += [x for x in (aviso_redes, aviso_mes) if x]
+    return dict(redes=redes, linea_redes=linea, linea_mes=linea_mes, y=y, m=m, cierre=cierre, titulo=titulo, mes_txt=mes_txt, k=k, filas_sub=filas_sub, suben=suben, bajan=bajan,
                 bonos=bonos[:6], est=est, fondo=fondo[:6], avisos=avisos, fecha_corte=d["fecha_corte"], generado=d.get("generado", ""))
 
 
@@ -306,6 +322,7 @@ def texto_resumen(A):
     t = [f"📊 *Reporte Hycite CHASEP · {titulo}*",
          f"Compras {mes_txt}: {usd(k['MTD']['mp'])} USD ({fp(pct(k['MTD']['mp'], k['MTD']['pmp']))}) · solo mercancía {usd(k['MTD']['m'])} ({fp(pct(k['MTD']['m'], k['MTD']['pm']))})",
          f"Compras año: {usd(k['YTD']['mp'])} ({fp(pct(k['YTD']['mp'], k['YTD']['pmp']))}) · solo mercancía {usd(k['YTD']['m'])} ({fp(pct(k['YTD']['m'], k['YTD']['pm']))})",
+         A.get("linea_mes") or "",
          A.get("linea_redes") or "",
          f"Ventas mes: {usd(k['MTD']['v'])} ({fp(pct(k['MTD']['v'], k['MTD']['pv']))}) · año {usd(k['YTD']['v'])} ({fp(pct(k['YTD']['v'], k['YTD']['pv']))})",
          "▲ Crecen: " + ("; ".join(linea(x) for x in suben) or "ninguno"),
@@ -355,11 +372,12 @@ def main():
         if os.path.exists(pv):
             d.update(json.load(open(pv)))
         A = calcular(d)
-    if "--linea" in a:  # solo la línea de las tres redes (indicador y pie de la tarjeta), sin Playwright
-        if not A.get("linea_redes"):
-            return "ERROR: no hay línea de redes: " + "; ".join(x for x in A.get("avisos", []) if "CHASEP Global" in x)
-        print(A["linea_redes"])
-        return
+    for opcion, llave in (("--linea", "linea_redes"), ("--linea-mes", "linea_mes")):
+        if opcion in a:  # solo la línea de las tres redes (año a la fecha, o el mes del corte), sin Playwright
+            if not A.get(llave):
+                return "ERROR: no hay línea de redes: " + "; ".join(x for x in A.get("avisos", []) if "CHASEP Global" in x)
+            print(A[llave])
+            return
     if "--agg-out" in a:  # solo calcula (sin Playwright), p. ej. en la Mac
         with open(a[a.index("--agg-out") + 1], "w") as f:
             json.dump(A, f, ensure_ascii=False, separators=(",", ":"))

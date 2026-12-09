@@ -30,7 +30,19 @@ def corte(filas=None, dist=None, tipo='semanal'):
             'distribuidores': dist, 'subterritorios': {}, 'errores': []}
 
 
-LINEA = 'CHASEP Global: $3,951 (+1.3%) · CHASEP: $3,000 (0.0%) · MEJAB: $951 (+5.6%)'
+LINEA = 'CHASEP Global al 7 dic: $3,951 (+1.3%) · CHASEP: $3,000 (0.0%) · MEJAB: $951 (+5.6%)'
+MES_CIERRE = [['13588', 100, 0, 0, 200, 0], ['29365', 50, 0, 0, 50, 0]]
+
+
+def cierre():
+    """Cierre de noviembre sacado el 1-dic: el mes del corte (MTD) es noviembre completo."""
+    d = corte(tipo='cierre')
+    d['fecha_corte'] = '2026-12-01'
+    for per in ('MTD', 'YTD'):
+        d['compras'][per]['periodo'] = '202611'
+    d['compras']['MTD']['filas'] = [list(f) for f in MES_CIERRE]
+    d['compras']['MTD']['totales'] = {'M': 150, 'P': 0, 'pM': 250, 'pP': 0}
+    return d
 
 
 class RedDe(unittest.TestCase):
@@ -73,7 +85,38 @@ class LineaRedes(unittest.TestCase):
 
     def test_caida_lleva_guion_normal(self):
         d = corte(filas=[['13588', 100, 0, 0, 200, 0], ['29365', 50, 0, 0, 50, 0]])
-        self.assertEqual(R.linea_redes(d)[1], 'CHASEP Global: $150 (-40.0%) · CHASEP: $100 (-50.0%) · MEJAB: $50 (0.0%)')
+        self.assertEqual(R.linea_redes(d)[1], 'CHASEP Global al 7 dic: $150 (-40.0%) · CHASEP: $100 (-50.0%) · MEJAB: $50 (0.0%)')
+
+
+class Periodo(unittest.TestCase):
+    def test_el_semanal_dice_hasta_que_dia_llega_el_anio(self):
+        self.assertTrue(R.linea_redes(corte())[1].startswith('CHASEP Global al 7 dic: $'))
+
+    def test_el_cierre_dice_de_que_meses_es_el_acumulado(self):
+        self.assertTrue(R.linea_redes(cierre())[1].startswith('CHASEP Global ene-nov: $3,951 (+1.3%) · CHASEP: '))
+
+    def test_el_cierre_de_enero_no_dice_ene_ene(self):
+        d = cierre()
+        for per in ('MTD', 'YTD'):
+            d['compras'][per]['periodo'] = '202601'
+        self.assertTrue(R.linea_redes(d)[1].startswith('CHASEP Global ene: $'))
+
+    def test_la_linea_del_mes_cerrado_va_contra_el_mismo_mes_del_anio_anterior(self):
+        redes, linea, aviso = R.linea_redes(cierre(), 'MTD')
+        self.assertEqual(linea, 'CHASEP Global nov: $150 (-40.0%) · CHASEP: $100 (-50.0%) · MEJAB: $50 (0.0%)')
+        self.assertIsNone(aviso)
+        for k in (0, 1):
+            self.assertAlmostEqual(redes['CHASEP'][k] + redes['MEJAB'][k], redes['CHASEP Global'][k], places=2)
+
+    def test_en_un_semanal_la_linea_del_mes_dice_que_va_parcial(self):
+        self.assertTrue(R.linea_redes(corte(), 'MTD')[1].startswith('CHASEP Global dic al día 7: $'))
+
+    def test_si_el_mes_no_suma_no_hay_linea_del_mes(self):
+        d = cierre()
+        d['compras']['MTD']['filas'].append(['999', 30, 0, 0, 0, 0])
+        redes, linea, aviso = R.linea_redes(d, 'MTD')
+        self.assertIsNone(linea)
+        self.assertIn('Las redes no suman CHASEP Global', aviso)
 
 
 class EnElGuion(unittest.TestCase):
@@ -82,9 +125,29 @@ class EnElGuion(unittest.TestCase):
         self.assertEqual(A['linea_redes'], LINEA)
         self.assertIn('\n' + LINEA + '\n', R.texto_resumen(A))
 
+    def test_el_cierre_trae_tambien_la_linea_del_mes(self):
+        A = R.calcular(cierre())
+        self.assertEqual(A['linea_mes'], 'CHASEP Global nov: $150 (-40.0%) · CHASEP: $100 (-50.0%) · MEJAB: $50 (0.0%)')
+        self.assertIn('\n' + A['linea_mes'] + '\n', R.texto_resumen(A))
+
+    def test_linea_mes_imprime_la_del_mes(self):
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, 'data'))
+            with open(os.path.join(t, 'data', 'latest.json'), 'w') as f:
+                json.dump(cierre(), f)
+            raiz, argv, R.ROOT, sys.argv = R.ROOT, sys.argv, t, ['pdf_reporte.py', '--linea-mes']
+            try:
+                sal = io.StringIO()
+                with contextlib.redirect_stdout(sal):
+                    rc = R.main()
+            finally:
+                R.ROOT, sys.argv = raiz, argv
+        self.assertEqual(sal.getvalue(), 'CHASEP Global nov: $150 (-40.0%) · CHASEP: $100 (-50.0%) · MEJAB: $50 (0.0%)\n')
+        self.assertFalse(rc)
+
     def test_un_calculo_viejo_sin_linea_no_truena(self):
         A = R.calcular(corte())
-        del A['linea_redes']
+        del A['linea_redes'], A['linea_mes']
         self.assertNotIn('CHASEP Global:', R.texto_resumen(A))
 
     def test_linea_imprime_solo_la_linea_y_no_necesita_playwright(self):
@@ -120,7 +183,7 @@ class EnElGuion(unittest.TestCase):
     def test_con_el_corte_publicado_sale_una_linea_con_las_tres_redes(self):
         with open(os.path.join(RAIZ, 'data', 'latest.json')) as f:
             d = json.load(f)
-        self.assertRegex(R.linea_redes(d)[1], r'^CHASEP Global: \$[\d,]+ \([+-]?\d+\.\d%\) · CHASEP: \$[\d,]+ \([+-]?\d+\.\d%\) · MEJAB: \$[\d,]+ \([+-]?\d+\.\d%\)$')
+        self.assertRegex(R.linea_redes(d)[1], r'^CHASEP Global (al \d+ [a-z]{3}|ene(-[a-z]{3})?): \$[\d,]+ \([+-]?\d+\.\d%\) · CHASEP: \$[\d,]+ \([+-]?\d+\.\d%\) · MEJAB: \$[\d,]+ \([+-]?\d+\.\d%\)$')
 
 
 if __name__ == '__main__':
