@@ -139,6 +139,13 @@ fi
 
 # El cuadre entre páginas vive en el repo de Compras (tools/verificar/cuadre_pantallas.py): aquí se le da la foto de
 # esta corrida y lo último que su verificación leyó de Compras y del Reporte HyCite. Si no está ese clon, avisa.
+nota ""; nota "## 6 bis. Botón \"Quitar todos\" en los filtros de selección múltiple"
+if [ -n "${PY:-}" ]; then
+  salida="$("$PY" tools/verificar/quitar_todos.py listas "$URL" "$EVID" quitar-todos 2>&1)"; paso "$salida" $?
+else
+  nota "AVISO · no hay Playwright: no revisé el botón"; AVISOS=1
+fi
+
 nota ""; nota "## 7. Cuadre entre páginas: CHASEP interno, Compras y Reporte HyCite"
 CLON_COMPRAS="${VERIFICAR_CLON_COMPRAS:-$HOME/dashboards-chasep}"
 if [ -f "$CLON_COMPRAS/tools/verificar/cuadre_pantallas.py" ] && [ -f "$EVID/foto.json" ]; then

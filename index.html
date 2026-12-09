@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="assets/core.js?v=20261208d"></script>
+<script src="assets/core.js?v=20261208e"></script>
 <style>
 /* Diseño F · Mosaico (30-nov-2026): fondo plata claro, paneles blancos redondeados, héroe navy, números Outfit en azul CHASEP */
 :root{
@@ -92,7 +92,10 @@ input.f{padding:8px 14px}
 .ms-pop.right{left:auto;right:0}
 .ms-pop .ms-q{width:100%;max-width:none;margin-bottom:8px}
 .ms-acts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;font-size:12px;color:var(--ink2)}
-.ms-acts button{border:0;background:none;color:var(--brand);font:600 12.5px var(--font);cursor:pointer;padding:4px 2px}
+.ms-quitar{border:1.5px solid var(--brand);background:var(--panel);color:var(--brand);font:600 12.5px var(--font);border-radius:999px;padding:6px 12px;min-height:32px;white-space:nowrap;cursor:pointer}
+.ms-quitar:hover{background:var(--tint)}
+.ms-quitar:disabled{border-color:var(--line);color:var(--ink2);background:var(--panel);cursor:default}
+.semrow .ms-quitar{align-self:center}
 .ms-list{max-height:280px;overflow:auto;display:flex;flex-direction:column}
 .ms-opt{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;font-size:13.5px;font-weight:500;color:var(--ink);cursor:pointer}
 .ms-opt:hover{background:var(--hover)}
@@ -121,6 +124,7 @@ input.f{padding:8px 14px}
   .ms-btn{min-width:0;max-width:none}
   .ms-pop{max-width:calc(100vw - 56px)}
   .ms-opt{padding:10px 8px}
+  .ms-quitar{min-height:40px;padding:8px 14px}
   .campo.ancho,.compartir,.vistas-caja .campo{width:100%;flex:1 1 100%}
   .compartir .btn,.vistas-caja .btn{flex:1 1 auto;min-height:40px}
   .limpiar{flex:1 1 100%;min-height:40px}
@@ -319,7 +323,7 @@ html.pdf-vista #pdfDist{margin:0 0 10px;font-size:12.5px}
 html.imprime .tbl{max-height:none!important;overflow:visible!important}
 html.imprime th{position:static}
 html.pdf-vista .filtros,html.pdf-vista .acc,html.pdf-vista nav,html.pdf-vista .mas,html.pdf-vista .toolbar,html.pdf-vista .cardtools,
-html.pdf-vista .semcfg,html.pdf-vista .claves span:last-child,html.pdf-vista #notaLink{display:none!important}
+html.pdf-vista .semcfg,html.pdf-vista .claves span:last-child,html.pdf-vista #notaLink,html.pdf-vista .ms-quitar{display:none!important}
 html.pdf-una-hoja body{width:1280px;background:var(--bg)}
 html.pdf-una-hoja section.blk,html.pdf-una-hoja .kpi,html.pdf-una-hoja .luz,html.pdf-una-hoja .datos>span{border:0}
 /* Al imprimir, el navegador evalúa los anchos (@media, vw) con la hoja carta y no con la hoja propia: aquí se fijan
@@ -338,7 +342,7 @@ html.pdf-una-hoja #tbDist td:nth-child(2),html.pdf-una-hoja #tbDist td:nth-child
   @page{size:letter;margin:10mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body{background:#fff}
-  .filtros,.acc,nav,.mas,.toolbar,dialog,.claves span:last-child,.cardtools,.semcfg,#notaLink{display:none!important}
+  .filtros,.acc,nav,.mas,.toolbar,dialog,.claves span:last-child,.cardtools,.semcfg,#notaLink,.ms-quitar{display:none!important}
   section.blk,.kpi,.luz,.datos>span{break-inside:avoid;border:1px solid var(--line);box-shadow:none}
   .tbl{max-height:none!important;overflow:visible!important}
   th{position:static}
@@ -783,13 +787,13 @@ function buildMS(){
     el.innerHTML=`<span class="lbl" id="l-${dim}">${el.dataset.label}</span>
       <button type="button" class="ms-btn" id="b-${dim}" aria-haspopup="true" aria-expanded="false" aria-labelledby="l-${dim} b-${dim}"></button>
       <div class="ms-pop" hidden><input type="text" class="f ms-q" placeholder="Buscar…" aria-label="Buscar en ${el.dataset.label}">
-        <div class="ms-acts"><span class="ms-cnt"></span><button type="button" data-act="none">Quitar selección</button></div>
+        <div class="ms-acts"><span class="ms-cnt"></span>${Core.botonQuitarTodos(el.dataset.label,0)}</div>
         <div class="ms-list" role="group" aria-labelledby="l-${dim}"></div></div>`;
-    const m=MS[dim]={el,btn:el.querySelector('.ms-btn'),pop:el.querySelector('.ms-pop'),list:el.querySelector('.ms-list'),q:el.querySelector('.ms-q'),cnt:el.querySelector('.ms-cnt'),label:el.dataset.label,todos:el.dataset.todos};
+    const m=MS[dim]={el,btn:el.querySelector('.ms-btn'),pop:el.querySelector('.ms-pop'),list:el.querySelector('.ms-list'),q:el.querySelector('.ms-q'),cnt:el.querySelector('.ms-cnt'),quitar:el.querySelector('.ms-quitar'),label:el.dataset.label,todos:el.dataset.todos};
     m.btn.addEventListener('click',()=>(m.pop.hidden?abrirMS(dim):cerrarMS(dim)));
     m.q.addEventListener('input',()=>filtrarListaMS(dim));
     m.list.addEventListener('change',()=>{st[dim]=[...m.list.querySelectorAll('input:checked')].map(i=>i.value);MS_USO=dim;render();MS_USO=''});
-    el.querySelector('[data-act=none]').addEventListener('click',()=>{st[dim]=[];render()});
+    m.quitar.addEventListener('click',()=>{Object.assign(st,Core.quitarTodos(st,dim));render();(m.q.hidden?m.btn:m.q).focus()});   /* el botón quedó apagado: el foco se queda en la lista para que Escape la cierre */
     el.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.pop.hidden){cerrarMS(dim);m.btn.focus()}});
   });
   document.addEventListener('click',e=>MS_DIMS.forEach(dim=>{if(!MS[dim].pop.hidden&&!MS[dim].el.contains(e.target))cerrarMS(dim)}));
@@ -816,7 +820,7 @@ function refreshMS(filas,enUso){
       m.q.hidden=ops.length<=8;m.cnt.textContent=ops.length+(ops.length===1?' opción':' opciones');filtrarListaMS(dim);
     }
     m.btn.textContent=!sel.length?m.todos:sel.length===1?textoDe(dim,sel[0]):sel.length+' · '+Core.etiquetaGrupo(sel.map(v=>textoDe(dim,v)));
-    m.el.classList.toggle('on',sel.length>0);
+    m.el.classList.toggle('on',sel.length>0);m.quitar.disabled=!Core.hayElegidos(st,dim);
   });
   renderChips();
 }
@@ -950,7 +954,7 @@ function renderAlertas(todas,rows,F,bs,rep){
   // El conteo no se achica al elegir un color: muestra siempre cuántos hay de cada uno
   const base=st.sem.length?Core.filtrar(todas,{...F,sem:[]}):rows,cnt=Core.conteoSemaforo(base,SEM);
   $('subAlertas').innerHTML='Distribuidores por color de su variación contra el '+bs.largo+'.<span class="pista"> Toca un color para ver solo esos.</span>';
-  $('semRow').innerHTML=Core.COLORES_SEM.map(c=>`<button type="button" class="sem ${SEM_CLASE[c]}" data-sem="${c}" aria-pressed="${st.sem.includes(c)}" title="Ver solo los distribuidores en ${SEM_TXT[c].toLowerCase()}"><span>${SEM_TXT[c]}<small>${esc(rango(c))}</small></span><b>${cnt[c]}</b></button>`).join('');
+  $('semRow').innerHTML=Core.COLORES_SEM.map(c=>`<button type="button" class="sem ${SEM_CLASE[c]}" data-sem="${c}" aria-pressed="${st.sem.includes(c)}" title="Ver solo los distribuidores en ${SEM_TXT[c].toLowerCase()}"><span>${SEM_TXT[c]}<small>${esc(rango(c))}</small></span><b>${cnt[c]}</b></button>`).join('')+Core.botonQuitarTodos('Semáforo',st.sem.length);
   if(document.activeElement!==$('semAzul'))$('semAzul').value=SEM.azul;
   if(document.activeElement!==$('semRojo'))$('semRojo').value=SEM.rojo;
   const nivel=st.rkNivel,n=st.rkN,por=st.rkPor,items=Core.elementos(rows,nivel);
@@ -1210,7 +1214,8 @@ $('masDist').onclick=()=>{st.topD=st.topD>25?25:9999;renderCV()};
 $('toggleF').onclick=()=>{const f=$('filtros');f.classList.toggle('abierto');$('toggleF').setAttribute('aria-expanded',f.classList.contains('abierto'))};
 $('limpiar').onclick=()=>{Object.assign(st,{per:'MTD',contra:'anio',tipo:'MP',prem:'',subs:[],cias:[],sucs:[],sem:[],q:'',act:''});render()};
 // Rankings y alertas: color del semáforo como filtro, umbrales ajustables y qué ranking se ve
-$('semRow').onclick=e=>{const b=e.target.closest('.sem');if(!b)return;const c=b.dataset.sem;st.sem=st.sem.includes(c)?st.sem.filter(x=>x!==c):[...st.sem,c];render();
+$('semRow').onclick=e=>{if(e.target.closest('.ms-quitar')){Object.assign(st,Core.quitarTodos(st,'sem'));render();const p=document.querySelector('#semRow .sem');if(p)p.focus();return}
+  const b=e.target.closest('.sem');if(!b)return;const c=b.dataset.sem;st.sem=st.sem.includes(c)?st.sem.filter(x=>x!==c):[...st.sem,c];render();
   const otra=document.querySelector(`#semRow .sem[data-sem="${c}"]`);if(otra)otra.focus()};   /* el botón se volvió a pintar: conserva el foco */
 ['semAzul','semRojo'].forEach(i=>{$(i).onchange=()=>{$(i).blur();guardarSemaforo({azul:$('semAzul').value,rojo:$('semRojo').value})}});
 $('semReset').onclick=()=>guardarSemaforo(null);

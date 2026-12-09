@@ -802,6 +802,17 @@
   const { normalizar: normalizarVistas, visibles: vistasVisibles, guardar: guardarVista, borrar: borrarVista,
           renombrar: renombrarVista, fusionar: fusionarVistas, sincronizar: sincronizarVistas } = vistasPara(ESQUEMA_COMPRAS);
 
+  // ---- Selección múltiple: el botón "Quitar todos" que va dentro de cada filtro, igual en todos los dashboards.
+  // La página lo pinta con botonQuitarTodos, lo apaga cuando no hay nada elegido y al tocarlo aplica quitarTodos.
+  const QUITAR_TODOS = 'Quitar todos';
+  const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // nombreFiltro = cómo se llama el filtro en pantalla ("Subterritorio"); elegidos = cuántas opciones tiene marcadas
+  const botonQuitarTodos = (nombreFiltro, elegidos) =>
+    `<button type="button" class="ms-quitar" data-act="none" aria-label="${QUITAR_TODOS}: ${escHtml(nombreFiltro)}"${elegidos ? '' : ' disabled'}>${QUITAR_TODOS}</button>`;
+  // Copia de los filtros con ese filtro vacío (lista vacía = todos). No toca los demás.
+  const quitarTodos = (f, dim) => ({ ...f, [dim]: [] });
+  const hayElegidos = (f, dim) => { const v = (f || {})[dim]; return !!v && (v.size != null ? v.size : v.length) > 0; };
+
   return { SIN_SUC, SIN_NIV, REDES, RANGO, DIMS, MESES, conMov, esNuevo, enriquecer, filtrar, totales, opciones, podar,
            VISTA_BASE, textoAVista, vistaATexto, LEER, esquemaVista, ESQUEMA_COMPRAS, vistasPara,
            normalizarVistas, vistasVisibles, guardarVista, borrarVista, renombrarVista, fusionarVistas,
@@ -810,5 +821,6 @@
            clasificar, mesesDisponibles, rangoMeses, etiquetaMeses, periodoPortal, semanas, validarPortal, fechaCorta, diaMes,
            SEMAFORO_BASE, COLORES_SEM, normalizarSemaforo, semaforo, conteoSemaforo, elementos, ranking,
            periodoPrevio, contraAnterior, semanaDelCorte,
-           actividad, conConcepto, usd, usdCorto, pctTexto, variacion, semaforoPct, HYCITE, filasHycite, redHycite };
+           actividad, conConcepto, usd, usdCorto, pctTexto, variacion, semaforoPct, HYCITE, filasHycite, redHycite,
+           QUITAR_TODOS, botonQuitarTodos, quitarTodos, hayElegidos };
 });
