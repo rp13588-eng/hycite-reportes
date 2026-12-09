@@ -38,6 +38,7 @@ Dashboard: https://rp13588-eng.github.io/hycite-reportes/
    El script valida que la suma de distribuidores cuadre con el total del territorio (tolerancia $1) y que el saldo del fondo cuadre mes a mes; los avisos salen en el dashboard.
 5. Commit + push a `main` (GitHub Pages publica solo).
 6. PDF para WhatsApp: `python3 -I scripts/pdf_reporte.py` → `out/Reporte_Hycite_CHASEP_<fecha>[_cierre].pdf` (carta, 2 páginas: compras/ventas/subterritorios y bonos/fondo) y `out/resumen.txt`. `out/` NO se sube al repo (bonos y fondo son privados).
+   `python3 -I scripts/pdf_reporte.py --linea` imprime solo la línea de las tres redes del corte para el indicador y el pie de la tarjeta ("CHASEP Global: $… (±x%) · CHASEP: … · MEJAB: …": compras del año a la fecha con premiums contra el año anterior); no usa Playwright ni escribe nada. Si las redes no suman CHASEP Global termina con ERROR.
 7. WhatsApp (siempre, semanal y cierre): dos mensajes de texto al grupo "Reporte crecimiento Hycite" (120363431292937289@g.us): (a) compras y ventas USD mes/año vs año anterior + subterritorios >10% abajo + link; (b) bonos (último y estimado) y saldo del fondo NL en MXN. Revisar antes que no se haya enviado ya ese corte.
    Entrega del PDF: device_commit_files a `~/Downloads/Hycite/<carpeta del corte>/`, copiar con osascript a `~/.local/share/whatsapp-mcp/outbox/` y send_file al chat propio de Alejandro (12108151417@s.whatsapp.net) con el resumen como caption. Solo a Alejandro.
 
