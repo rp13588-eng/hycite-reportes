@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="assets/core.js?v=20261208e"></script>
+<script src="assets/core.js?v=20261210a"></script>
 <style>
 /* Diseño F · Mosaico (30-nov-2026): fondo plata claro, paneles blancos redondeados, héroe navy, números Outfit en azul CHASEP */
 :root{
@@ -219,6 +219,10 @@ tr.tot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0;backg
 tr.tot td.n{font-weight:600;color:var(--ink)}
 #tbSub td:nth-child(2),#tbComp td:nth-child(3),#tbSuc td:nth-child(2),#tbDist td:nth-child(6){color:var(--brand);font-weight:500}
 #tbSub tr.tot td:nth-child(2){color:var(--brand)}
+#vCrec th{cursor:default}
+#tbCrecMes td:nth-child(2),#tbCrecAnio td:nth-child(3),#tbCrecSub td:nth-child(3){color:var(--brand);font-weight:500}
+td .chico{font-size:12px;color:var(--ink2);margin-left:4px}
+#vCrec td.mut{color:var(--ink2);font-weight:400}
 .mut{color:var(--ink2)}
 .up{color:var(--brand)}.down{color:var(--bad)}
 td span.up,td span.down{display:inline-block;font:600 12.5px var(--num);padding:2px 8px;border-radius:999px}
@@ -359,6 +363,7 @@ html.pdf-una-hoja #tbDist td:nth-child(2),html.pdf-una-hoja #tbDist td:nth-child
     <button role="tab" data-t="compras" aria-selected="true">Compras</button>
     <button role="tab" data-t="ventas" aria-selected="false">Ventas</button>
     <button role="tab" data-t="red" aria-selected="false">Mi red</button>
+    <button role="tab" data-t="crec" aria-selected="false">Crecimiento</button>
   </nav>
   <p class="solo-pdf" id="pdfSub"></p>
 </div></header>
@@ -467,6 +472,32 @@ html.pdf-una-hoja #tbDist td:nth-child(2),html.pdf-una-hoja #tbDist td:nth-child
       <div id="arbol"></div>
     </section>
     <section class="blk" id="pendientes"></section>
+  </div>
+
+  <div id="vCrec" class="hidden">
+    <section class="blk">
+      <div class="cardhead">
+        <div><h2>Cuántos somos mes a mes</h2><p class="sub" id="subCrec"></p></div>
+        <div class="cardtools"><label>Mostrar <select id="fCrecVer"><option value="24">Últimos 2 años</option><option value="60">Últimos 5 años</option><option value="todo">Todo</option></select></label></div>
+      </div>
+      <div class="legend" id="lgCrec"></div>
+      <div class="chart"><canvas id="chCrec" role="img" aria-label="Distribuidores activos y con compra, mes a mes"></canvas></div>
+    </section>
+    <section class="blk">
+      <h2>Mes por mes</h2>
+      <p class="sub" id="subCrecMes"></p>
+      <div class="tbl"><table id="tbCrecMes"></table></div>
+    </section>
+    <section class="blk">
+      <h2>Por año</h2>
+      <p class="sub" id="subCrecAnio"></p>
+      <div class="tbl" style="max-height:none"><table id="tbCrecAnio"></table></div>
+    </section>
+    <section class="blk">
+      <h2>Por subterritorio</h2>
+      <p class="sub" id="subCrecSub"></p>
+      <div class="tbl" style="max-height:none"><table id="tbCrecSub"></table></div>
+    </section>
   </div>
 </main>
 <footer class="wrap" id="foot"></footer>
@@ -733,9 +764,10 @@ function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===st.tab));
   const cv=st.tab==='compras'||st.tab==='ventas',t=TIPO_PER(st.per);
   $('vCV').classList.toggle('hidden',!cv);$('vRed').classList.toggle('hidden',st.tab!=='red');
-  $('filtros').classList.toggle('hidden',!(cv||st.tab==='red'));
+  $('vCrec').classList.toggle('hidden',st.tab!=='crec');
+  $('filtros').classList.toggle('hidden',!(cv||st.tab==='red'||st.tab==='crec'));
   $('cTipo').classList.toggle('hidden',st.tab!=='compras');
-  ['cMes','cComp','cSuc'].forEach(i=>$(i).classList.toggle('hidden',st.tab==='red'));
+  ['cMes','cComp','cSuc'].forEach(i=>$(i).classList.toggle('hidden',st.tab==='red'||st.tab==='crec'));
   $('cMeses').classList.toggle('hidden',!cv||t!=='meses');
   ['cDesde','cHasta'].forEach(i=>$(i).classList.toggle('hidden',!cv||t!=='rango'));
   $('cContra').classList.toggle('hidden',!cv||t==='ytd');
@@ -743,7 +775,7 @@ function render(){
   pintarControles();
   $('avisos').innerHTML='';
   if(cv)return renderCV();
-  renderRed();
+  if(st.tab==='crec'){if(!renderCrec())return} else renderRed();
   listo();
 }
 // Fin de cada pintada: cuenta de filtros, la página deja de estar ocupada y el link sigue a la vista
@@ -910,11 +942,107 @@ function renderRed(){
   </tbody></table></div>`;
 }
 
+// ---- Crecimiento de distribuidores: cuántos somos, mes a mes y por año (data/crecimiento.json + mes en curso del corte).
+// Regla de Alejandro (10-dic-2026): cifra principal = activos, con compra en los últimos 3 meses; al lado, con compra
+// en el mes. Todos los conteos salen de la base común; aquí solo se pintan.
+const CRV={ver:'24'};
+let CREC;                                    // undefined = sin pedir · false = no se pudo leer · objeto = listo
+const CRED={'':'global',CHASEP:'CHASEP',MEJAB:'MEJAB'};
+function clasifCrec(){
+  if(clasifCrec.D===D&&clasifCrec.C===CREC)return clasifCrec.f;
+  const P={...D,distribuidores:{...D.distribuidores}};
+  for(const [i,v] of Object.entries(CREC.dist||{}))if(!P.distribuidores[i])P.distribuidores[i]={pn:v[0],n:v[0],p:v[1]};
+  const memo=new Map();clasifCrec.D=D;clasifCrec.C=CREC;
+  return clasifCrec.f=id=>{if(!memo.has(id))memo.set(id,Core.clasificarHistorico(id,null,P));return memo.get(id)};
+}
+const nSig=n=>n==null?'—':(n>0?'+':'')+n;
+const cambioTd=c=>c.dif==null?'<td class="n mut">—</td>':`<td class="n"><span class="${c.dif>=0?'up':'down'}">${nSig(c.dif)}</span>${c.pct==null?'':`<span class="chico">${fpt(c.pct)}</span>`}</td>`;
+function renderCrec(){
+  if(CREC===undefined){
+    CREC=null;ocupado(true);
+    $('resumen').innerHTML='<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">Leyendo…</div></div><p class="contexto">Histórico de distribuidores por mes.</p></div></div>';
+    leerJSON('data/crecimiento.json').then(d=>{CREC=d&&d.meses?d:false;if(st.tab==='crec')render()});
+    return false;
+  }
+  if(CREC===null)return false;
+  if(CREC===false){
+    $('vCrec').classList.add('hidden');
+    $('resumen').innerHTML='<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">Sin conexión</div></div><p class="contexto">La pestaña Crecimiento lee el histórico de distribuidores del link publicado: necesita internet.</p></div></div>';
+    return true;
+  }
+  const cl=clasifCrec(),red=CRED[st.prem]||'global',M=CREC.meses;
+  const ids=new Set();Object.values(M).forEach(f=>f.forEach(r=>ids.add(String(r[0]))));
+  refreshMS(Core.enriquecer([...ids].map(id=>{const c=cl(id);return {id,nm:c.nm,st:c.st,co:c.co,pr:c.pr,bj:c.bj,ld:c.ld,a:0,b:0}}),null,D));
+  const S=Core.serieDistribuidores(M,cl,{subs:st.subs}),conA=S.filter(x=>x.activos);
+  if(!conA.length){$('vCrec').classList.add('hidden');$('resumen').innerHTML='<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">Sin datos</div></div><p class="contexto">Todavía no hay tres meses seguidos en el histórico.</p></div></div>';return true}
+  const U=conA[conA.length-1],k=U.k,kA=Core.mesMenos(k,1),kY=Core.mesMenos(k,12),k2=Core.mesMenos(k,2);
+  const ca=Core.comparativosMes(S,k,'activos',red),cm=Core.comparativosMes(S,k,'mes',red);
+  const filtro=filtroPartes().join(' · ');
+  const lineaRed=r=>{const c=Core.comparativosMes(S,k,'activos',r);return `${c.anio.a}${c.anio.pct==null?'':' ('+fpt(c.anio.pct)+')'}`};
+  // Mes en curso: lo que trae el corte en pantalla, contra el mismo tramo del año pasado (columnas del portal)
+  const mt=Core.mesesDisponibles(D,'compras').find(x=>x.mtd&&x.parcial&&x.k>k);
+  let curso='';
+  if(mt){const a=Core.conteoRedes(Core.conCompra(D.compras.MTD.filas),cl,st.subs)[red],b=Core.conteoRedes(Core.conCompra(D.compras.MTD.filas,'anterior'),cl,st.subs)[red];
+    curso=`<span><b>${a}</b> con compra en ${MESL[mt.mes-1]} al ${+String(mt.al).slice(8,10)} · ${b} en el mismo tramo de ${mt.anio-1}</span>`}
+  $('resumen').innerHTML=`<div class="kpis"><div class="kpi hero"><div class="linea"><div class="big">${U.activos[red]}<small>activos · ${perC(k).toLowerCase()}</small></div><span class="pill ${luz(ca.anio.a,ca.anio.b)}">${ca.anio.pct==null?'Sin año pasado':(ca.anio.pct>=0?'▲ ':'▼ ')+fpt(ca.anio.pct)}</span></div>
+    <p class="contexto">Distribuidores con compra en los últimos 3 meses (${MESL[+k2.slice(4)-1]} a ${MESL[+k.slice(4)-1]} ${k.slice(0,4)})${filtro?' · <b>'+esc(filtro)+'</b>':''}, contra <b>${ca.anio.b??'—'}</b> un año antes.<br>CHASEP Global ${MES[+k.slice(4)-1].toLowerCase()} ${k.slice(0,4)}: ${lineaRed('global')} · CHASEP: ${lineaRed('CHASEP')} · MEJAB: ${lineaRed('MEJAB')}${U.activos.sin?` · sin red: ${U.activos.sin}`:''}</p></div>
+    <div class="datos"><span><b class="${(ca.anterior.dif||0)<0?'neg':''}">${nSig(ca.anterior.dif)}</b> activos contra ${perL(kA)}</span><span><b>${U.mes[red]}</b> con compra en ${perL(k)} · ${nSig(cm.anterior.dif)} vs mes anterior · ${nSig(cm.anio.dif)} vs ${perL(kY)}</span>${curso}</div></div>`;
+  // Avisos: meses que faltan en el histórico, distribuidores sin red y lo que dijo el guion al juntar fuentes
+  const av=[],todos=Object.keys(M).sort(),falta=[];
+  for(let x=todos[0];x<todos[todos.length-1];x=Core.mesMenos(x,-1))if(!M[x])falta.push(x);
+  if(falta.length)av.push(`<div class="aviso"><b>Faltan meses:</b> ${falta.map(perC).join(', ')}. Los activos que los necesitan salen en blanco; no se rellenan.</div>`);
+  if(U.activos.sin)av.push(`<div class="aviso"><b>Sin red:</b> ${U.activos.sin} activos que no están en tu hoja ni bajo 13588 o 29365 en el portal. Cuentan en CHASEP Global, no en CHASEP ni en MEJAB.</div>`);
+  if((CREC.avisos||[]).length)av.push(`<div class="aviso"><b>Revisar:</b> ${CREC.avisos.map(esc).join(' · ')}</div>`);
+  $('avisos').innerHTML=av.join('');
+  // Gráfica: barras = activos (CHASEP y MEJAB juntas en CHASEP Global), línea = con compra en el mes
+  $('fCrecVer').value=CRV.ver;
+  const sec=[];for(let x=todos[0];x<=todos[todos.length-1];x=Core.mesMenos(x,-1))sec.push(S.find(y=>y.k===x)||{k:x,mes:null,activos:null});
+  const vis=CRV.ver==='todo'?sec:sec.slice(-(+CRV.ver));   /* el mes que falta queda como hueco */
+  $('subCrec').textContent=`${st.prem?st.prem:'CHASEP Global'}${filtro&&st.subs.length?' · '+resumenDim('subs',st.subs):''}. Barras: activos (con compra en los últimos 3 meses). Línea: con compra en el mes.`;
+  const barrasR=red==='global'?[['CHASEP','CHASEP','--s1'],['MEJAB','MEJAB','--s2']].concat(vis.some(x=>x.activos&&x.activos.sin)?[['sin','Sin red','--s4']]:[]):[[red,red,'--s1']];
+  $('lgCrec').innerHTML=barrasR.map(b=>`<span><i style="background:var(${b[2]})"></i>Activos ${b[1]}</span>`).join('')+`<span><i style="background:var(--s6);height:3px;border-radius:2px;vertical-align:3px"></i>Con compra en el mes${red==='global'?' (CHASEP Global)':''}</span>`;
+  if(charts.chCrec)charts.chCrec.destroy();
+  const eje={grid:{color:css('--grid'),drawTicks:false},border:{display:false},ticks:{color:css('--ink2'),padding:6,font:{family:'Outfit',size:11}},beginAtZero:true,stacked:true};
+  charts.chCrec=new Chart($('chCrec'),{data:{labels:vis.map(x=>perC(x.k)),datasets:[
+      {type:'line',label:'Con compra en el mes',data:vis.map(x=>x.mes?x.mes[red]:null),spanGaps:false,borderColor:css('--s6'),backgroundColor:css('--s6'),borderWidth:2,pointRadius:vis.length>40?0:2.5,tension:.25,stack:'linea',order:0},
+      ...barrasR.map(b=>({type:'bar',label:'Activos '+b[1],data:vis.map(x=>x.activos?x.activos[b[0]]:null),backgroundColor:css(b[2]),borderRadius:3,stack:'act',order:1,barPercentage:.9,categoryPercentage:.9}))]},
+    options:{maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},layout:{padding:{top:12}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw==null?'—':c.raw}`}}},
+      scales:{x:{stacked:true,grid:{display:false},border:{color:css('--line')},ticks:{color:css('--ink2'),maxRotation:0,autoSkip:true,font:{family:'Plus Jakarta Sans',size:11,weight:'600'}}},y:eje}}});
+  // Mes por mes (lo más reciente arriba)
+  $('subCrecMes').textContent=`Activos y con compra en el mes${red==='global'?' (entre paréntesis: CHASEP · MEJAB)':''}, contra el mes anterior y contra el mismo mes del año pasado.`;
+  const filasM=[];
+  for(let x=todos[todos.length-1];x>=todos[0];x=Core.mesMenos(x,1)){
+    const r=S.find(y=>y.k===x);
+    if(!r){filasM.push(`<tr><td>${cap(perL(x))}</td><td class="mut" colspan="6">Sin datos del portal</td></tr>`);continue}
+    const a=Core.comparativosMes(S,x,'activos',red),m=Core.comparativosMes(S,x,'mes',red),br=o=>red==='global'&&o?`<span class="chico">(${o.CHASEP} · ${o.MEJAB})</span>`:'';
+    filasM.push(`<tr><td>${cap(perL(x))}</td><td class="n">${r.activos?r.activos[red]+br(r.activos):'<span class="mut">—</span>'}</td>${cambioTd(a.anterior)}${cambioTd(a.anio)}<td class="n">${r.mes[red]}${br(r.mes)}</td>${cambioTd(m.anterior)}${cambioTd(m.anio)}</tr>`);
+  }
+  $('tbCrecMes').innerHTML=thead([['k','Mes'],['a','Activos','n'],['aa','vs mes anterior','n'],['ay','vs año pasado','n'],['m','Con compra en el mes','n'],['ma','vs mes anterior','n'],['my','vs año pasado','n']])+'<tbody>'+filasM.join('')+'</tbody>';
+  // Por año: distintos con compra en el año y en el mismo tramo ene–último mes
+  const Y=Core.distribuidoresPorAnio(M,cl,{subs:st.subs}),uy=Y[Y.length-1],tramo=`ene–${MES[uy.hasta-1].toLowerCase()}`;
+  $('subCrecAnio').textContent=`Distribuidores distintos con compra en el año, y en el mismo tramo ${tramo} para comparar parejo. Solo meses cerrados.`;
+  $('tbCrecAnio').innerHTML=thead([['y','Año'],['n','Meses con datos','n'],['t','Con compra en el año','n'],['tv','vs año anterior','n'],['r','Mismo tramo '+tramo,'n'],['rv','vs año anterior','n']])+'<tbody>'+
+    Y.slice().reverse().map((y,i,arr)=>{const p=arr[i+1],ct=Core.cambioConteo(y.total[red],p?p.total[red]:null),cr=Core.cambioConteo(y.tramo[red],p?p.tramo[red]:null);
+      return `<tr><td><b>${y.anio}</b>${y===uy&&!y.completo?` <span class="tag">va a ${MESL[y.hasta-1]}</span>`:!y.completo?' <span class="tag">faltan meses</span>':''}</td><td class="n">${y.meses}</td><td class="n">${y.total[red]}</td>${p&&p.completo&&y.completo?cambioTd(ct):'<td class="n mut">—</td>'}<td class="n">${y.tramo[red]}</td>${p&&p.tramoCompleto&&y.tramoCompleto?cambioTd(cr):'<td class="n mut">—</td>'}</tr>`}).join('')+'</tbody>';
+  // Por subterritorio, el último mes cerrado
+  const enRed=s=>new Set([...s].filter(i=>!st.prem||cl(i).pr===st.prem));
+  const act=Core.conteoPorGrupo(enRed(Core.activosEn(M,k)),cl),actY=Core.activosEn(M,kY),ay=actY?Core.conteoPorGrupo(enRed(actY),cl):null,mm=Core.conteoPorGrupo(enRed(Core.conCompra(M[k])),cl);
+  const subsV=Object.keys({...act,...(ay||{})}).filter(s=>!st.subs.length||st.subs.includes(s)).sort((x,y)=>(act[y]||0)-(act[x]||0)||x.localeCompare(y));
+  const prS=s=>(D.subterritorios[s]||{}).premier||'';
+  $('subCrecSub').textContent=`Activos de ${perL(k)} por subterritorio de tu hoja, contra ${perL(kY)}.`;
+  const tot=f=>subsV.reduce((t,s)=>t+(f[s]||0),0);
+  $('tbCrecSub').innerHTML=thead([['s','Subterritorio'],['r','Red'],['a','Activos','n'],['ay','vs año pasado','n'],['m','Con compra en el mes','n']])+'<tbody>'+
+    subsV.map(s=>`<tr><td><b>${esc(s==='SIN CLASIFICAR'?'Sin clasificar':s)}</b></td><td class="mut">${esc(prS(s))}</td><td class="n">${act[s]||0}</td>${cambioTd(Core.cambioConteo(act[s]||0,ay?(ay[s]||0):null))}<td class="n">${mm[s]||0}</td></tr>`).join('')+
+    `<tr class="tot"><td>Total</td><td></td><td class="n">${tot(act)}</td>${cambioTd(Core.cambioConteo(tot(act),ay?tot(ay):null))}<td class="n">${tot(mm)}</td></tr></tbody>`;
+  return true;
+}
+
 // ---- Descargas: el usuario escoge secciones de la pestaña actual → imagen para WhatsApp o PDF ----
-const TABN={compras:'Compras',ventas:'Ventas',red:'Mi red'};
+const TABN={compras:'Compras',ventas:'Ventas',red:'Mi red',crec:'Crecimiento de distribuidores'};
 const cargarJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 function secciones(){
-  const v={compras:'vCV',ventas:'vCV',red:'vRed'}[st.tab];
+  const v={compras:'vCV',ventas:'vCV',red:'vRed',crec:'vCrec'}[st.tab];
   const out=[{id:'resumen',label:'Resumen',els:[$('resumen'),$('avisos')]}];
   $(v).querySelectorAll('section.blk').forEach((sec,i)=>{if(sec.classList.contains('hidden')||!sec.innerHTML.trim())return;const h=sec.querySelector('h2');out.push({id:v+i,label:h?h.textContent:'Árbol de la red',els:[sec]})});
   return out;
@@ -925,8 +1053,8 @@ function etiqueta(){
   if(st.tab==='compras'||st.tab==='ventas'){f.push(nombrePeriodo());if(st.tab==='compras')f.push(st.tipo==='M'?'Solo mercancía':'Con premiums');
     if(BASE_ACT==='anterior')f.push('contra el periodo anterior');
     f.push(...filtroPartes())}
-  if(st.tab==='red')f.push(...[st.prem,resumenDim('subs',st.subs)].filter(Boolean));
-  return {titulo:TABN[st.tab],sub:[corte,...f].filter(Boolean).join(' · '),mon:st.tab==='red'?'Compras en USD':'Cifras en USD'};
+  if(st.tab==='red'||st.tab==='crec')f.push(...[st.prem,resumenDim('subs',st.subs)].filter(Boolean));
+  return {titulo:TABN[st.tab],sub:[corte,...f].filter(Boolean).join(' · '),mon:st.tab==='red'?'Compras en USD':st.tab==='crec'?'Número de distribuidores':'Cifras en USD'};
 }
 function abrirDescarga(){
   const ss=secciones();
@@ -986,6 +1114,7 @@ async function descargar(){
 
 // Eventos
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{st.tab=b.dataset.t;render()});
+$('fCrecVer').onchange=e=>{CRV.ver=e.target.value;render()};
 const seg=(id,k)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.onclick=()=>{st[k]=b.dataset.v;document.querySelectorAll(`#${id} button`).forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 seg('segTipo','tipo');seg('segRed','red');
 $('btnDesc').onclick=abrirDescarga;
@@ -1031,7 +1160,7 @@ const ESQ=Core.esquemaVista({
   base:{tab:'compras',corte:'',per:'mes',mes:VB.mes,meses:VB.meses,desde:VB.desde,hasta:VB.hasta,contra:VB.contra,concepto:VB.concepto,
     red:VB.red,subs:VB.subs,cias:VB.cias,sucs:VB.sucs,color:VB.color,estado:'',buscar:VB.buscar,nivel:VB.nivel,n:VB.n,por:VB.por,
     orden:'act',dir:VB.dir,osub:'act.desc',ocia:'act.desc',arbol:'hoja',azul:VB.azul,rojo:VB.rojo},
-  leer:{tab:L.uno(L.de('compras','ventas','red')),corte:L.uno(v=>(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null)),
+  leer:{tab:L.uno(L.de('compras','ventas','red','crec')),corte:L.uno(v=>(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null)),
     per:L.uno(L.de('mes','semana','meses','rango','ytd')),mes:L.uno(esMes),meses:L.lista(esMes),desde:L.uno(esMes),hasta:L.uno(esMes),
     contra:L.uno(L.de('anio','anterior')),concepto:L.uno(L.de('MP','M')),red:L.uno(L.de('CHASEP','MEJAB')),subs:L.lista(),cias:L.lista(),sucs:L.lista(),
     color:L.lista(v=>Core.COLORES_SEM.includes(v)),estado:L.uno(L.de('act','sin','nuevo','cae','crece')),buscar:L.uno(v=>String(v).trim().slice(0,80)),

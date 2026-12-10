@@ -7,7 +7,8 @@
 - `tools/verificar.sh completo` — pruebas + la página local abierta de verdad (todos los cortes del historial; Compras,
   Ventas y Mi red) contra los archivos del portal + mismas cifras que la foto de referencia + copia de `assets/core.js`
   igual a la del repo de Compras + HTML sin internet de la tarjeta + el botón "Quitar todos" de cada filtro de selección
-  múltiple + cuadre con las páginas de Compras y Reporte HyCite.
+  múltiple + pestaña Crecimiento contra un conteo de distribuidores hecho aparte (escritorio y celular, las tres redes)
+  + cuadre con las páginas de Compras y Reporte HyCite.
 - `tools/verificar.sh publicado` — lo mismo que `completo`, leyendo el link publicado.
 - `tools/verificar.sh referencia` — guarda la foto de la página publicada como referencia.
 - `tools/verificar.sh preparar` — instala Playwright en `pruebas/.venv` (solo para los niveles que abren la página).

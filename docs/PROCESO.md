@@ -65,6 +65,11 @@ Solo cuando Alejandro lo pida, y con los archivos que se bajaron ese día (carpe
 - Ventas: volumen USD.
 - Bonos y fondo (solo en el reporte privado): MXN (con USD al TC del portal).
 - Subterritorio: `data/organigrama.json`; distribuidores nuevos heredan el de su patrocinador (árbol del portal, `ParentEntityCode`).
+- Crecimiento de distribuidores: `data/crecimiento.json` guarda, mes por mes, las compras de cada distribuidor tal cual del portal.
+  `build_data.py` lo actualiza solo en cada corte con `hycite_compras_meses.json` (no hay paso nuevo en la tarea). Activos =
+  con compra en el mes o en los dos anteriores; con compra = compra neta mayor que cero. Un mes que falta no se rellena.
+  Para rellenar meses viejos (una vez): bajar `SERIE('compras_meses', [...])` de esos meses y correr
+  `python3 -I scripts/crecimiento.py --fecha AAAA-MM-DD <archivos>`.
 
 ## Estructura de la red (fuente oficial)
 - Hoja de Google **DISTRUBUCIONES CHASEP & MEJAB** (pestañas CHASEP, MEJAB, BAJAS). `scripts/estructura.py` la baja sola (export CSV).

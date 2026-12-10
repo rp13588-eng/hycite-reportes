@@ -232,6 +232,14 @@ def main():
     if not a.solo_historial:
         guardar_privado(priv, ROOT)
     dst = guardar(out, ROOT, a.fecha, a.tipo, a.solo_historial)
+    # Histórico mensual por distribuidor (pestaña Crecimiento, data/crecimiento.json) con el mismo archivo de meses
+    # que ya baja la tarea. Si falta o algo falla, avisa y el corte sigue igual.
+    try:
+        import crecimiento
+        for x in crecimiento.actualizar(ROOT, [os.path.join(a.dir, "hycite_compras_meses.json")], a.fecha):
+            print("AVISO ·", x)
+    except Exception as e:  # noqa: BLE001
+        print("AVISO · crecimiento: no se actualizó el histórico de distribuidores:", e)
     from collections import Counter
     print("Estados:", Counter(v["est"] for v in dist.values()), "| sin subterritorio:", [i for i, v in dist.items() if not v["s"]])
     print("Avisos:", out["errores"] or "ninguno")

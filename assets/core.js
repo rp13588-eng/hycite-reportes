@@ -319,6 +319,23 @@
              bj: est === 'baja', ld: c === id && est === 'activo', est };
   }
 
+  // Para el histórico: quien no tiene subterritorio (ya no está en la hoja ni en el corte) hereda subterritorio,
+  // compañía y red del primer patrocinador que sí lo tiene, como dice docs/PROCESO.md; si no estaba, queda como baja.
+  function clasificarHistorico(id, hoja, portal) {
+    const c = clasificar(id, hoja, portal);
+    if (c.st !== SIN_CLAS) return c;
+    const P = (portal && portal.distribuidores) || {};
+    const vistos = new Set([id]);
+    let cur = (P[id] || {}).p || '';
+    while (cur && !vistos.has(cur)) {
+      const a = clasificar(cur, hoja, portal);
+      if (a.st !== SIN_CLAS) return { ...c, st: a.st, co: a.co, pr: a.pr !== SIN_CLAS ? a.pr : c.pr, bj: c.bj || !c.est, ld: false };
+      vistos.add(cur);
+      cur = (P[cur] || {}).p || '';
+    }
+    return c;
+  }
+
   // Meses que trae un corte: los cerrados (compras.meses) y el mes del corte (compras.MTD), que va parcial
   // salvo en el corte de cierre.
   function mesesDisponibles(portal, reporte) {
@@ -813,14 +830,88 @@
   const quitarTodos = (f, dim) => ({ ...f, [dim]: [] });
   const hayElegidos = (f, dim) => { const v = (f || {})[dim]; return !!v && (v.size != null ? v.size : v.length) > 0; };
 
+  // ---- Crecimiento de distribuidores: cuántos somos por mes y por año (aprobado por Alejandro el 10-dic-2026).
+  // Cifra principal = activos (con compra en los últimos `ventana` meses, 3 por omisión); al lado, los que
+  // compraron en el mes. meses = { 'AAAAMM': [[id, mercancía, premiums, otros], …] } tal cual del portal.
+  // clasif(id) = { pr: red, st: subterritorio }. Un mes que falta no se rellena: la cifra que lo necesita sale null.
+  // cual = 'anterior' lee las columnas de año anterior del portal (mismo tramo del año pasado).
+  const conCompra = (filas, cual) => { const j = cual === 'anterior' ? 4 : 1; return new Set((filas || [])
+    .filter(r => (Number(r[j]) || 0) + (Number(r[j + 1]) || 0) + (Number(r[j + 2]) || 0) > 0.005).map(r => String(r[0]))); };
+  function mesMenos(k, n) {
+    const t = +k.slice(0, 4) * 12 + (+k.slice(4, 6) - 1) - n;
+    return `${Math.floor(t / 12)}${String(t % 12 + 1).padStart(2, '0')}`;
+  }
+  // global = todos; CHASEP + MEJAB + sin (sin clasificar) = global. subs = subterritorios elegidos ([] = todos).
+  function conteoRedes(ids, clasif, subs) {
+    const out = { global: 0, CHASEP: 0, MEJAB: 0, sin: 0 };
+    const solo = subs && subs.length ? new Set(subs) : null;
+    for (const id of ids) {
+      const c = clasif(id) || {};
+      if (solo && !solo.has(c.st)) continue;
+      out.global++;
+      if (c.pr === 'CHASEP' || c.pr === 'MEJAB') out[c.pr]++; else out.sin++;
+    }
+    return out;
+  }
+  // Activos de un mes: los que compraron en él o en los ventana-1 anteriores. null si falta alguno de esos meses.
+  function activosEn(meses, k, ventana, sets) {
+    const claves = Array.from({ length: ventana || 3 }, (_, i) => mesMenos(k, i));
+    if (!claves.every(c => meses && meses[c])) return null;
+    const u = new Set();
+    for (const c of claves) for (const id of (sets && sets[c]) || conCompra(meses[c])) u.add(id);
+    return u;
+  }
+  // { subterritorio: n } (campo 'st') o { red: n } (campo 'pr') de un grupo de distribuidores
+  function conteoPorGrupo(ids, clasif, campo) {
+    const out = {};
+    for (const id of ids) { const v = (clasif(id) || {})[campo || 'st'] || SIN_CLAS; out[v] = (out[v] || 0) + 1; }
+    return out;
+  }
+  function serieDistribuidores(meses, clasif, op) {
+    const ventana = (op && op.ventana) || 3, subs = (op && op.subs) || [];
+    const sets = {};
+    for (const k of Object.keys(meses || {})) sets[k] = conCompra(meses[k]);
+    return Object.keys(sets).sort().map(k => {
+      const u = activosEn(meses, k, ventana, sets);
+      return { k, mes: conteoRedes(sets[k], clasif, subs), activos: u ? conteoRedes(u, clasif, subs) : null };
+    });
+  }
+  const cambioConteo = (a, b) => (a == null || b == null
+    ? { a: a == null ? null : a, b: b == null ? null : b, dif: null, pct: null }
+    : { a, b, dif: a - b, pct: variacion(a, b) });
+  // Contra el mes anterior y contra el mismo mes del año pasado. cual = 'mes' | 'activos'; red = 'global' | 'CHASEP' | 'MEJAB'.
+  function comparativosMes(serie, k, cual, red) {
+    const por = new Map(serie.map(x => [x.k, x]));
+    const v = kk => { const x = por.get(kk); return x && x[cual] ? x[cual][red] : null; };
+    return { anterior: cambioConteo(v(k), v(mesMenos(k, 1))), anio: cambioConteo(v(k), v(mesMenos(k, 12))) };
+  }
+  // Por año: distribuidores distintos con compra en el año (total) y en el mismo tramo ene–último mes del año
+  // más reciente (tramo), para comparar parejo. meses = cuántos meses del año hay; completo = los 12.
+  function distribuidoresPorAnio(meses, clasif, op) {
+    const subs = (op && op.subs) || [];
+    const ks = Object.keys(meses || {}).sort();
+    if (!ks.length) return [];
+    const hasta = +ks[ks.length - 1].slice(4, 6);
+    const anios = [...new Set(ks.map(k => +k.slice(0, 4)))];
+    return anios.map(anio => {
+      const del = ks.filter(k => +k.slice(0, 4) === anio);
+      const t = new Set(), tr = new Set();
+      for (const k of del) for (const id of conCompra(meses[k])) { t.add(id); if (+k.slice(4, 6) <= hasta) tr.add(id); }
+      const enTramo = del.filter(k => +k.slice(4, 6) <= hasta).length;
+      return { anio, meses: del.length, completo: del.length === 12, hasta: +del[del.length - 1].slice(4, 6),
+               tramoCompleto: enTramo === hasta, total: conteoRedes(t, clasif, subs), tramo: conteoRedes(tr, clasif, subs) };
+    });
+  }
+
   return { SIN_SUC, SIN_NIV, REDES, RANGO, DIMS, MESES, conMov, esNuevo, enriquecer, filtrar, totales, opciones, podar,
            VISTA_BASE, textoAVista, vistaATexto, LEER, esquemaVista, ESQUEMA_COMPRAS, vistasPara,
            normalizarVistas, vistasVisibles, guardarVista, borrarVista, renombrarVista, fusionarVistas,
            nuevoCodigo, normalizarCodigo, sincronizarVistas,
            agrupar, agruparConGrupo, etiquetaGrupo, grupoActivo,
-           clasificar, mesesDisponibles, rangoMeses, etiquetaMeses, periodoPortal, semanas, validarPortal, fechaCorta, diaMes,
+           clasificar, clasificarHistorico, mesesDisponibles, rangoMeses, etiquetaMeses, periodoPortal, semanas, validarPortal, fechaCorta, diaMes,
            SEMAFORO_BASE, COLORES_SEM, normalizarSemaforo, semaforo, conteoSemaforo, elementos, ranking,
            periodoPrevio, contraAnterior, semanaDelCorte,
            actividad, conConcepto, usd, usdCorto, pctTexto, variacion, semaforoPct, HYCITE, filasHycite, redHycite,
-           QUITAR_TODOS, botonQuitarTodos, quitarTodos, hayElegidos };
+           QUITAR_TODOS, botonQuitarTodos, quitarTodos, hayElegidos,
+           conCompra, mesMenos, conteoRedes, activosEn, conteoPorGrupo, serieDistribuidores, cambioConteo, comparativosMes, distribuidoresPorAnio };
 });

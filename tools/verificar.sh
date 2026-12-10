@@ -146,6 +146,13 @@ else
   nota "AVISO · no hay Playwright: no revisé el botón"; AVISOS=1
 fi
 
+nota ""; nota "## 6 ter. Pestaña Crecimiento: la página contra un conteo de distribuidores hecho aparte"
+if [ -n "${PY:-}" ]; then
+  salida="$("$PY" tools/verificar/crecimiento.py "$URL" "$FUENTE" "$EVID" 2>&1)"; paso "$salida" $?
+else
+  nota "AVISO · no hay Playwright: no revisé la pestaña Crecimiento"; AVISOS=1
+fi
+
 nota ""; nota "## 7. Cuadre entre páginas: CHASEP interno, Compras y Reporte HyCite"
 CLON_COMPRAS="${VERIFICAR_CLON_COMPRAS:-$HOME/dashboards-chasep}"
 if [ -f "$CLON_COMPRAS/tools/verificar/cuadre_pantallas.py" ] && [ -f "$EVID/foto.json" ]; then
