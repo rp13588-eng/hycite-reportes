@@ -131,6 +131,32 @@ def _vs(a, b):
     return f'<span class="vc {R.luz(p)}">{R.fp(p)}</span>' if b else '<span class="mut">—</span>'
 
 
+CUENTAS_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mis_bonos_cuentas.js")
+CUENTAS_CSS = """
+@media print{.solo-pantalla{display:none!important}}
+.ir{display:inline-block;margin:0 0 10px;font:600 12px var(--font);color:var(--brand);text-decoration:none}
+#cuentas .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+#cuentas button,#cuentas select{font:600 12px var(--font);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+#cuentas button.on{background:var(--band);color:#fff;border-color:var(--band)}
+#cuentas .big small{display:block;font:500 11px var(--font);color:var(--ink2);margin-top:4px}
+#cuentas .big div:first-child small{color:#C9D5EE}
+#cuentas .nota{color:var(--bad);font-size:11.5px;min-height:1em}
+"""
+
+
+def _js_cuentas():
+    with open(CUENTAS_JS, encoding="utf-8") as f:
+        return f.read().replace("</script", "<\\/script")
+
+
+def _datos_cuentas(M):
+    d = {"bonos": [{"periodo": x["periodo"], "total": x["total"]} for x in M["bonos"]],
+         "fondo": [{"periodo": x["periodo"], "cargos": x["cargos"], "pagos": x["pagos"], "saldo": x["saldo"]} for x in M["fondo"]],
+         # mes que va a medias en un corte semanal (el fondo trae el mes del corte); en un cierre todos están completos
+         "en_curso": None if M["cierre"] else int(M["fecha_corte"][:7].replace("-", ""))}
+    return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
 def html(M, fuentes=False):
     """El reporte privado en HTML autocontenido (sin internet). fuentes=True solo para convertirlo a PDF."""
     E = H.escape
@@ -195,9 +221,10 @@ def html(M, fuentes=False):
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mis bonos y fondo NL · {E(M["titulo"])}</title>{fuente}
 <style>
-{R.CSS}{SCREEN}</style></head><body>
+{R.CSS}{SCREEN}{CUENTAS_CSS}</style></head><body>
 <section class="pg">
 {cab}
+<a class="ir solo-pantalla" href="#cuentas">Haz tus cuentas: escoge meses, suma y compara →</a>
 <div class="panel"><h2>Bonos mensuales</h2>
 <div class="big">{big_b}</div>{ctx_b}
 <div class="tabla"><table><thead><tr><th>Mes</th><th class="n">Total pagado</th><th class="n">vs año pasado</th><th class="n">Bonos</th><th class="n">Ajuste reserva</th><th class="n">USD</th></tr></thead><tbody>{bon_tr}</tbody></table></div>
@@ -213,7 +240,18 @@ def html(M, fuentes=False):
 {f'<div class="panel" style="margin-top:12px"><h2>Reembolsos de {f0["periodo"] // 100}</h2><div class="tabla"><table><thead><tr><th>Fecha</th><th class="n">Monto</th><th>Concepto</th></tr></thead><tbody>{re_tr}</tbody></table></div></div>' if re_tr else ''}
 {f'<div class="aviso"><b>Avisos de validación del corte</b> (revisar antes de reenviar el reporte del equipo)<ul>{av}</ul></div>' if av else ''}
 {pie}
-</section></body></html>"""
+</section>
+<section class="pg solo-pantalla" id="cuentas">
+{cab}
+<div class="panel"><h2>Haz tus cuentas<small>escoge los meses: suma y comparación contra el mismo periodo del año anterior</small></h2>
+<div class="ctl"><button type="button" data-t="bonos">Bonos</button><button type="button" data-t="fondo">Fondo NL</button>
+<span>De</span><select id="c-desde" aria-label="Desde"></select><span>a</span><select id="c-hasta" aria-label="Hasta"></select></div>
+<div class="ctl" id="c-atajos"></div>
+<div class="big" id="c-big"></div><p class="nota" id="c-nota"></p>
+<div class="tabla"><table id="c-tabla"></table></div></div>
+</section>
+<script type="application/json" id="datos-cuentas">{_datos_cuentas(M)}</script>
+<script>{_js_cuentas()}</script></body></html>"""
 
 
 def _leer(ruta):

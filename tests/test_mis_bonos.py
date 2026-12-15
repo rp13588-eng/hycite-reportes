@@ -140,6 +140,42 @@ class PorAnio(unittest.TestCase):
         self.assertNotIn("Comparativo por año", B.html(B.calcular(publico(), priv)))
 
 
+class Cuentas(unittest.TestCase):
+    """En pantalla (no en el PDF): Alejandro escoge meses y ve la suma contra el mismo periodo del año anterior."""
+    def doc(self):
+        return B.html(M())
+
+    def test_lleva_dentro_todos_los_meses_de_bonos_y_fondo(self):
+        m = re.search(r'<script type="application/json" id="datos-cuentas">(.*?)</script>', self.doc(), re.S)
+        datos = json.loads(m.group(1))
+        self.assertEqual(sorted(x["periodo"] for x in datos["bonos"]), sorted(x["periodo"] for x in privado()["bonos"]))
+        self.assertEqual(len(datos["fondo"]), len(privado()["fondo"]))
+        self.assertEqual(set(datos["bonos"][0]), {"periodo", "total"})
+        self.assertEqual(set(datos["fondo"][0]), {"periodo", "cargos", "pagos", "saldo"})
+
+    def test_marca_el_mes_que_va_a_medias_solo_en_un_corte_semanal(self):
+        dato = lambda tipo: json.loads(re.search(r'id="datos-cuentas">(.*?)</script>', B.html(M(tipo)), re.S).group(1))
+        self.assertEqual(dato("semanal")["en_curso"], 202612)
+        self.assertIsNone(dato("cierre")["en_curso"])
+
+    def test_el_codigo_va_dentro_del_archivo_sin_internet(self):
+        doc = self.doc()
+        self.assertIn('id="cuentas"', doc)
+        self.assertIn("mesesEntre", doc)
+        self.assertNotRegex(doc, r'<script[^>]+src=')
+        self.assertNotIn("localStorage", doc)
+
+    def test_no_sale_en_el_pdf(self):
+        self.assertIn("@media print{.solo-pantalla{display:none!important}}", self.doc())
+        self.assertRegex(self.doc(), r'<section class="pg solo-pantalla" id="cuentas">')
+
+    def test_un_texto_con_cierre_de_script_no_rompe_la_pagina(self):
+        priv = privado()
+        priv["bonos"][0]["procesando"] = "</script>"
+        doc = B.html(B.calcular(publico(), priv))
+        self.assertEqual(doc.count("</script>"), doc.count("<script"))
+
+
 class Textos(unittest.TestCase):
     def test_la_linea_del_kpi(self):
         self.assertEqual(B.linea_kpi(M()), "Bono noviembre: $950.00 MXN · Fondo NL: $5,000.00 MXN")
@@ -169,7 +205,8 @@ class ElHtml(unittest.TestCase):
         doc = B.html(M())
         self.assertIsNone(re.search(r'(src|href)="https?://', doc), "pide algo a internet")
         self.assertNotIn("@import", doc)
-        self.assertNotIn("<script", doc)
+        self.assertNotRegex(doc, r"<script[^>]+src=")          # el código de las cuentas va dentro del archivo
+        self.assertNotRegex(doc, r"fetch\(|XMLHttpRequest|https?://(?!www\.w3\.org)")  # y no pide nada
 
     def test_en_el_celular_las_tablas_se_desplazan_dentro_de_su_recuadro(self):
         doc = B.html(M(det=detalle()))
