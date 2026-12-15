@@ -43,7 +43,10 @@ Dashboard: https://rp13588-eng.github.io/hycite-reportes/
    `python3 -I scripts/pdf_reporte.py --linea` imprime solo la línea de las tres redes del corte para la tarjeta: compras del año a la fecha con premiums contra el año anterior ("CHASEP Global al 7 dic: $… (±x%) · CHASEP: … · MEJAB: …"; en un cierre, "CHASEP Global ene-nov: …"). `--linea-mes` imprime la del mes del corte (en un cierre, el mes cerrado contra el mismo mes del año anterior: "CHASEP Global nov: …"). No usan Playwright ni escriben nada. Si las redes no suman CHASEP Global terminan con ERROR.
 6 bis. Reporte privado de Alejandro: `python3 -I scripts/mis_bonos.py` → `out/Mis_Bonos_NL_<fecha>.html` (abre sin internet) y
    `out/Mis_Bonos_NL_<fecha>.pdf`: bonos mensuales, estimado, acumulado del año, fondo NL, reembolsos del año, bonos por concepto
-   (si `parse_bonos.py` dejó `out/bonos_detalle.json`) y los avisos de validación del corte. Imprime un JSON con `html`, `pdf`,
+   (si `parse_bonos.py` dejó `out/bonos_detalle.json`), comparativo por año (mismo tramo ene–<último mes pagado> y año
+   completo) y los avisos de validación del corte. El HTML trae además "Haz tus cuentas" (solo en pantalla, sin internet;
+   código en `scripts/mis_bonos_cuentas.js`): rango de meses o atajos, suma de bonos o entradas/salidas/saldo del fondo
+   contra el mismo periodo del año anterior. Imprime un JSON con `html`, `pdf`,
    `kpi` (una línea: "Bono <mes>: $… MXN · Fondo NL: $… MXN") y `pie` (resumen de bonos y fondo). `--kpi` imprime solo la línea;
    `--sin-pdf` arma solo el HTML. Si falta `out/privado.json` se detiene sin escribir nada. Nunca se sube ni se manda a un grupo.
 7. WhatsApp (siempre, semanal y cierre): un mensaje de texto al grupo "Reporte crecimiento Hycite" (120363431292937289@g.us): compras y ventas USD mes/año vs año anterior + subterritorios >10% abajo + link. Los bonos y el fondo NL ya no van al grupo ni a ningún equipo. Revisar antes que no se haya enviado ya ese corte.
