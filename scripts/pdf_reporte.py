@@ -2,12 +2,13 @@
 """PDF para WhatsApp del corte Hycite (CHASEP Global, territorio 13588) + resumen en texto.
 
 Lee data/latest.json (lo genera build_data.py) y escribe:
-  out/Reporte_Hycite_CHASEP_<fecha>.pdf   (carta, 2 páginas)
+  out/Reporte_Hycite_CHASEP_<fecha>.pdf   (carta, 1 página)
   out/resumen.txt                          (texto para WhatsApp / notificación)
 Imprime un JSON con las rutas.
 
 Uso: python3 -I scripts/pdf_reporte.py
-El PDF NO se sube al repo (bonos y fondo son privados): out/ está en .gitignore.
+Este PDF y el resumen van a los equipos: nunca llevan los bonos ni el fondo NL de Alejandro. Esos van en su reporte
+privado (scripts/mis_bonos.py, Mis_Bonos_NL_<fecha>.pdf/.html en out/, que no se sube).
 """
 import html, json, os, sys
 from collections import defaultdict
@@ -108,6 +109,73 @@ def linea_redes(d, per="YTD"):
     return t, " · ".join(f"{nombre(n)}: ${round(t[n][0]):,} ({_pct_linea(*t[n])})" for n in REDES), None
 
 
+# Estilo Mosaico F de los PDF (también lo usa scripts/mis_bonos.py).
+CSS = """@page{size:letter;margin:0}
+:root{--bg:#E9EDF3;--panel:#fff;--band:#0E2350;--brand:#1E5EFF;--bad:#E2552F;--badbg:#FDEBE5;--goodbg:#E6EDFF;
+--ink:#0F1B33;--ink2:#3E4A62;--line:#D9DFE8;--chip:#E9EDF3;--plata:#C3CBD8;--platabg:#EEF1F5;--platabd:#7C889C;
+--num:'Outfit',system-ui,sans-serif;--font:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font:12.5px/1.4 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased}
+.pg{width:8.5in;height:11in;padding:.38in .42in .5in;position:relative;page-break-after:always;overflow:hidden;background:var(--bg)}
+.pg:last-child{page-break-after:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}
+.brand{display:flex;gap:12px;align-items:center} .brand img{width:40px;height:auto}
+.mark{font:600 24px/1.05 var(--num);color:var(--ink);letter-spacing:-.01em}
+.mark small{display:block;font:500 11.5px var(--font);color:var(--ink2);margin-top:4px}
+.cut{text-align:right;font-size:11px;color:var(--ink2);background:var(--panel);border-radius:16px;padding:8px 14px} .cut b{display:block;font:600 15px var(--num);color:var(--ink)}
+.panel{background:var(--panel);border-radius:22px;padding:14px 16px}
+h2{font-size:14.5px;font-weight:700;margin:12px 0 8px;color:var(--ink);letter-spacing:-.01em}
+h2 small{color:var(--ink2);font-weight:500;font-size:11.5px;margin-left:6px}
+.panel h2{margin-top:0}
+.grid{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:10px}
+.kpi{background:var(--panel);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.kl{font-size:11.5px;color:var(--ink2);font-weight:600} .kv{font:500 27px/1.1 var(--num);color:var(--brand);white-space:nowrap;margin:2px 0}
+.kd{font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{font:600 11.5px var(--num);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.kpi.azul .chip{color:var(--brand);background:var(--goodbg)} .kpi.plata .chip{color:var(--ink2);background:var(--platabg)} .kpi.rojo .chip{color:var(--bad);background:var(--badbg)} .kpi.sinbase .chip{color:var(--ink2);background:var(--chip)}
+.ks{font-size:11px;color:var(--ink2);margin-top:2px}
+.kpi.hero{background:var(--band);color:#F2F5FB;padding:16px 20px}
+.kpi.hero .kl{color:#A9BCE6} .kpi.hero .kv{font-weight:300;font-size:44px;color:#8FB2FF}
+.kpi.hero .kd,.kpi.hero .ks{color:#C8D4EE} .kpi.hero .chip{background:rgba(255,255,255,.12)!important}
+.kpi.hero.azul .chip{color:#8FB2FF} .kpi.hero.plata .chip{color:#C8D4EE} .kpi.hero.rojo .chip{color:#FFB39C} .kpi.hero.sinbase .chip{color:#A9BCE6}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box h3{margin:0 0 6px;font-size:12.5px;font-weight:700} .box.up h3{color:var(--brand)} .box.dn h3{color:var(--bad)}
+ul.rk{list-style:none;margin:0;padding:0} ul.rk li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+ul.rk li span{font:500 12px var(--num);white-space:nowrap}
+ul.rk li:last-child{border-bottom:0} .vac{color:var(--ink2)}
+.up{color:var(--brand)} .down{color:var(--bad)} .mut{color:var(--ink2)} .panel.box{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-weight:700;color:var(--ink2);border-bottom:2px solid var(--ink);padding:6px 6px;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase}
+td{padding:5px 6px;border-bottom:1px solid var(--line)} .n{text-align:right;white-space:nowrap;font-family:var(--num)} th.n{text-align:right;font-family:var(--font)}
+td.key{color:var(--brand);font-weight:500}
+td:first-child{white-space:nowrap}
+.vc{display:inline-block;font:600 11px var(--num);padding:1px 7px;border-radius:999px}
+.vc.azul{color:var(--brand);background:var(--goodbg)} .vc.plata{color:var(--ink2);background:var(--platabg)} .vc.rojo{color:var(--bad);background:var(--badbg)} .vc.sinbase{color:var(--ink2);background:var(--chip)}
+tr.tot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.azul{background:var(--brand)} .dot.plata{background:var(--plata);border:1.5px solid var(--platabd)} .dot.rojo{background:var(--bad)} .dot.sinbase{background:#fff;border:1.5px solid var(--ink2)}
+.tag{font-size:9px;color:var(--ink2);font-weight:700;background:var(--chip);border-radius:999px;padding:1px 6px;letter-spacing:.03em}
+.money{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{display:flex;gap:8px;margin-bottom:10px} .big div{flex:1;background:var(--chip);border-radius:16px;padding:10px 12px}
+.big div:first-child{background:var(--band)} .big div:first-child span{color:#A9BCE6} .big div:first-child b{color:#8FB2FF;font-weight:300}
+.big span{display:block;font-size:11px;color:var(--ink2);font-weight:600} .big b{font:500 20px/1.2 var(--num);color:var(--brand);white-space:nowrap}
+.aviso{background:var(--badbg);border-radius:18px;padding:11px 16px;margin-top:12px;font-size:11.5px} .aviso b{color:var(--bad)}
+.aviso ul{margin:4px 0 0;padding-left:16px}
+footer{position:absolute;left:.42in;right:.42in;bottom:.25in;display:flex;justify-content:space-between;font-size:9.5px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}
+.ley{font-size:10px;color:var(--ink2);margin-top:8px} .ley+.ley{margin-top:3px}
+.sem{display:flex;flex-wrap:wrap;gap:2px 14px} .sem span{white-space:nowrap} .sem .dot{margin-right:5px}
+"""
+
+
+def logo_img():
+    """El logo CHASEP incrustado (PNG en base64), o nada si no está el archivo."""
+    lp = os.path.join(ROOT, "scripts", "logo_chasep.b64")
+    if not os.path.exists(lp):
+        return ""
+    with open(lp) as f:
+        return f'<img src="data:image/png;base64,{f.read().strip()}" alt="CHASEP">'
+
+
 def periodo_label(d):
     per = d["compras"]["MTD"].get("periodo")
     if per and per != "CURRENT":
@@ -163,23 +231,20 @@ def calcular(d):
     suben = sorted([x for x in con_base if x["dv"] > 0], key=lambda x: -x["dv"])[:5]
     bajan = sorted([x for x in con_base if x["dv"] < 0], key=lambda x: x["dv"])[:5]
 
-    bonos = sorted(d.get("bonos", []), key=lambda x: -x["periodo"])
-    est = (d.get("bono_estimado") or [{}])[0]
-    fondo = sorted(d.get("fondo", []), key=lambda x: -x["periodo"])
-    f0 = fondo[0] if fondo else None
     avisos = list(d.get("errores", []))
     redes, linea, aviso_redes = linea_redes(d)
     _, linea_mes, aviso_mes = linea_redes(d, "MTD")
     avisos += [x for x in (aviso_redes, aviso_mes) if x]
     return dict(redes=redes, linea_redes=linea, linea_mes=linea_mes, y=y, m=m, cierre=cierre, titulo=titulo, mes_txt=mes_txt, k=k, filas_sub=filas_sub, suben=suben, bajan=bajan,
-                bonos=bonos[:6], est=est, fondo=fondo[:6], avisos=avisos, fecha_corte=d["fecha_corte"], generado=d.get("generado", ""))
+                avisos=avisos, fecha_corte=d["fecha_corte"], generado=d.get("generado", ""))
 
 
 def html_reporte(A):
-    """El HTML de las dos páginas (sin Playwright): lo que render() convierte a PDF."""
+    """El HTML del reporte del equipo (sin Playwright): lo que render() convierte a PDF. Una página con compras, ventas y
+    subterritorios. Sin bonos ni fondo NL (son privados). Los avisos de validación van en el reporte privado de Alejandro
+    (scripts/mis_bonos.py): son para que él revise antes de reenviar."""
     y, m, titulo, mes_txt, k = A["y"], A["m"], A["titulo"], A["mes_txt"], A["k"]
-    filas_sub, suben, bajan, bonos, est, fondo, avisos = A["filas_sub"], A["suben"], A["bajan"], A["bonos"], A["est"], A["fondo"], A["avisos"]
-    f0 = fondo[0] if fondo else None
+    filas_sub, suben, bajan, avisos = A["filas_sub"], A["suben"], A["bajan"], A["avisos"]
     d = {"generado": A["generado"], "fecha_corte": A["fecha_corte"]}
     E = html.escape
 
@@ -207,78 +272,15 @@ def html_reporte(A):
               f'<td class="n">{vchip(pct(k["MTD"]["mp"], k["MTD"]["pmp"]))}</td><td></td><td class="n key">{usd(k["YTD"]["mp"])}</td>'
               f'<td class="n">{vchip(pct(k["YTD"]["mp"], k["YTD"]["pmp"]))}</td></tr>')
 
-    bon_tr = "".join(f'<tr><td>{MES[b["periodo"] % 100 - 1].capitalize()} {b["periodo"] // 100}</td><td class="n key">{mxn(b["total"])}</td>'
-                     f'<td class="n mut">{usd(b["total_usd"])} USD</td></tr>' for b in bonos[:6])
-    fon_tr = "".join(f'<tr><td>{MES[f["periodo"] % 100 - 1].capitalize()} {f["periodo"] // 100}</td><td class="n">{mxn(f["cargos"])}</td>'
-                     f'<td class="n{" down" if f["pagos"] < 0 else ""}">{mxn(f["pagos"])}</td><td class="n key"><b>{mxn(f["saldo"])}</b></td></tr>' for f in fondo[:6])
-    av = "".join(f"<li>{E(a)}</li>" for a in avisos)
-    lp = os.path.join(ROOT, "scripts", "logo_chasep.b64")  # logo CHASEP (PNG en base64)
-    logo = ""
-    if os.path.exists(lp):
-        with open(lp) as f:
-            logo = f'<img src="data:image/png;base64,{f.read().strip()}" alt="CHASEP">'
+    logo = logo_img()
 
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-@page{{size:letter;margin:0}}
-:root{{--bg:#E9EDF3;--panel:#fff;--band:#0E2350;--brand:#1E5EFF;--bad:#E2552F;--badbg:#FDEBE5;--goodbg:#E6EDFF;
---ink:#0F1B33;--ink2:#3E4A62;--line:#D9DFE8;--chip:#E9EDF3;--plata:#C3CBD8;--platabg:#EEF1F5;--platabd:#7C889C;
---num:'Outfit',system-ui,sans-serif;--font:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif}}
-*{{box-sizing:border-box}}
-body{{margin:0;font:12.5px/1.4 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-font-smoothing:antialiased}}
-.pg{{width:8.5in;height:11in;padding:.38in .42in .5in;position:relative;page-break-after:always;overflow:hidden;background:var(--bg)}}
-.pg:last-child{{page-break-after:auto}}
-header{{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}}
-.brand{{display:flex;gap:12px;align-items:center}} .brand img{{width:40px;height:auto}}
-.mark{{font:600 24px/1.05 var(--num);color:var(--ink);letter-spacing:-.01em}}
-.mark small{{display:block;font:500 11.5px var(--font);color:var(--ink2);margin-top:4px}}
-.cut{{text-align:right;font-size:11px;color:var(--ink2);background:var(--panel);border-radius:16px;padding:8px 14px}} .cut b{{display:block;font:600 15px var(--num);color:var(--ink)}}
-.panel{{background:var(--panel);border-radius:22px;padding:14px 16px}}
-h2{{font-size:14.5px;font-weight:700;margin:12px 0 8px;color:var(--ink);letter-spacing:-.01em}}
-h2 small{{color:var(--ink2);font-weight:500;font-size:11.5px;margin-left:6px}}
-.panel h2{{margin-top:0}}
-.grid{{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:10px}}
-.kpi{{background:var(--panel);border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}}
-.kl{{font-size:11.5px;color:var(--ink2);font-weight:600}} .kv{{font:500 27px/1.1 var(--num);color:var(--brand);white-space:nowrap;margin:2px 0}}
-.kd{{font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
-.chip{{font:600 11.5px var(--num);padding:2px 8px;border-radius:999px;white-space:nowrap}}
-.kpi.azul .chip{{color:var(--brand);background:var(--goodbg)}} .kpi.plata .chip{{color:var(--ink2);background:var(--platabg)}} .kpi.rojo .chip{{color:var(--bad);background:var(--badbg)}} .kpi.sinbase .chip{{color:var(--ink2);background:var(--chip)}}
-.ks{{font-size:11px;color:var(--ink2);margin-top:2px}}
-.kpi.hero{{background:var(--band);color:#F2F5FB;padding:16px 20px}}
-.kpi.hero .kl{{color:#A9BCE6}} .kpi.hero .kv{{font-weight:300;font-size:44px;color:#8FB2FF}}
-.kpi.hero .kd,.kpi.hero .ks{{color:#C8D4EE}} .kpi.hero .chip{{background:rgba(255,255,255,.12)!important}}
-.kpi.hero.azul .chip{{color:#8FB2FF}} .kpi.hero.plata .chip{{color:#C8D4EE}} .kpi.hero.rojo .chip{{color:#FFB39C}} .kpi.hero.sinbase .chip{{color:#A9BCE6}}
-.two{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
-.box h3{{margin:0 0 6px;font-size:12.5px;font-weight:700}} .box.up h3{{color:var(--brand)}} .box.dn h3{{color:var(--bad)}}
-ul.rk{{list-style:none;margin:0;padding:0}} ul.rk li{{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}}
-ul.rk li span{{font:500 12px var(--num);white-space:nowrap}}
-ul.rk li:last-child{{border-bottom:0}} .vac{{color:var(--ink2)}}
-.up{{color:var(--brand)}} .down{{color:var(--bad)}} .mut{{color:var(--ink2)}} .panel.box{{color:var(--ink)}}
-table{{width:100%;border-collapse:collapse;font-size:12px}}
-th{{text-align:left;font-weight:700;color:var(--ink2);border-bottom:2px solid var(--ink);padding:6px 6px;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase}}
-td{{padding:5px 6px;border-bottom:1px solid var(--line)}} .n{{text-align:right;white-space:nowrap;font-family:var(--num)}} th.n{{text-align:right;font-family:var(--font)}}
-td.key{{color:var(--brand);font-weight:500}}
-td:first-child{{white-space:nowrap}}
-.vc{{display:inline-block;font:600 11px var(--num);padding:1px 7px;border-radius:999px}}
-.vc.azul{{color:var(--brand);background:var(--goodbg)}} .vc.plata{{color:var(--ink2);background:var(--platabg)}} .vc.rojo{{color:var(--bad);background:var(--badbg)}} .vc.sinbase{{color:var(--ink2);background:var(--chip)}}
-tr.tot td{{font-weight:700;border-top:2px solid var(--line);border-bottom:0}}
-.dot{{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}}
-.dot.azul{{background:var(--brand)}} .dot.plata{{background:var(--plata);border:1.5px solid var(--platabd)}} .dot.rojo{{background:var(--bad)}} .dot.sinbase{{background:#fff;border:1.5px solid var(--ink2)}}
-.tag{{font-size:9px;color:var(--ink2);font-weight:700;background:var(--chip);border-radius:999px;padding:1px 6px;letter-spacing:.03em}}
-.money{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
-.big{{display:flex;gap:8px;margin-bottom:10px}} .big div{{flex:1;background:var(--chip);border-radius:16px;padding:10px 12px}}
-.big div:first-child{{background:var(--band)}} .big div:first-child span{{color:#A9BCE6}} .big div:first-child b{{color:#8FB2FF;font-weight:300}}
-.big span{{display:block;font-size:11px;color:var(--ink2);font-weight:600}} .big b{{font:500 20px/1.2 var(--num);color:var(--brand);white-space:nowrap}}
-.aviso{{background:var(--badbg);border-radius:18px;padding:11px 16px;margin-top:12px;font-size:11.5px}} .aviso b{{color:var(--bad)}}
-.aviso ul{{margin:4px 0 0;padding-left:16px}}
-footer{{position:absolute;left:.42in;right:.42in;bottom:.25in;display:flex;justify-content:space-between;font-size:9.5px;color:var(--ink2);border-top:1px solid var(--line);padding-top:6px}}
-.ley{{font-size:10px;color:var(--ink2);margin-top:8px}} .ley+.ley{{margin-top:3px}}
-.sem{{display:flex;flex-wrap:wrap;gap:2px 14px}} .sem span{{white-space:nowrap}} .sem .dot{{margin-right:5px}}
-</style></head><body>
+{CSS}</style></head><body>
 <section class="pg">
 <header><div class="brand">{logo}<div class="mark">REPORTE HYCITE · CHASEP<small>{ENCABEZADO}</small></div></div>
-<div class="cut"><b>{E(titulo)}</b>Compras y ventas en USD · bonos y fondo en MXN</div></header>
+<div class="cut"><b>{E(titulo)}</b>Compras y ventas en USD</div></header>
 <h2>Compras<small>mercancía + premiums, propias de cada distribuidor</small></h2>
 <div class="grid">{kpi("Mes · " + mes_txt, k["MTD"]["mp"], k["MTD"]["pmp"], f"Solo mercancía: {usd(k['MTD']['m'])} ({fp(pct(k['MTD']['m'], k['MTD']['pm']))})", hero=True)}
 {kpi(f"Año · ene–{MES[m-1][:3]} {y}", k["YTD"]["mp"], k["YTD"]["pmp"], f"Solo mercancía: {usd(k['YTD']['m'])} ({fp(pct(k['YTD']['m'], k['YTD']['pm']))})")}
@@ -292,30 +294,12 @@ footer{{position:absolute;left:.42in;right:.42in;bottom:.25in;display:flex;justi
 <div class="ley">Activos: distribuidores con compra en el mes / con registro.</div></div>
 <footer><span>Fuente: distributors.hycite.com · extraído {E(d.get('generado', ''))}</span><span>{DASH}</span></footer>
 </section>
-<section class="pg">
-<header><div class="brand">{logo}<div class="mark">BONOS Y FONDO NL<small>{ENCABEZADO}</small></div></div><div class="cut"><b>{E(titulo)}</b>Montos en MXN</div></header>
-<div class="money"><div class="panel">
-<h2>Bonos mensuales</h2>
-<div class="big"><div><span>Último pagado · {MES[bonos[0]['periodo'] % 100 - 1] if bonos else ''}</span><b>{mxn(bonos[0]['total']) if bonos else '—'}</b></div>
-<div><span>Estimado · {MES[est.get('periodo', 0) % 100 - 1] if est else ''}</span><b>{mxn(est.get('total', 0))}</b></div></div>
-<table><thead><tr><th>Mes</th><th class="n">Total MXN</th><th class="n">USD</th></tr></thead><tbody>{bon_tr}</tbody></table>
-<div class="ley">El estimado del mes se ajusta hasta que Hycite procesa el bono (alrededor del día 14).</div>
-</div><div class="panel">
-<h2>Fondo Network Leader</h2>
-<div class="big"><div><span>Saldo · {MES[f0['periodo'] % 100 - 1] if f0 else ''}</span><b>{mxn(f0['saldo']) if f0 else '—'}</b></div>
-<div><span>Entró este mes</span><b>{mxn(f0['cargos']) if f0 else '—'}</b></div></div>
-<table><thead><tr><th>Mes</th><th class="n">Entradas</th><th class="n">Salidas</th><th class="n">Saldo</th></tr></thead><tbody>{fon_tr}</tbody></table>
-<div class="ley">Entra 1.75% de cada orden del territorio; salen reembolsos y cancelaciones.</div>
-</div></div>
-{f'<div class="aviso"><b>Avisos de validación</b><ul>{av}</ul></div>' if av else ''}
-<footer><span>Documento privado · no reenviar fuera del equipo directivo</span><span>{DASH}</span></footer>
-</section></body></html>"""
+</body></html>"""
 
 
 def texto_resumen(A):
     """El texto de out/resumen.txt (mensaje de WhatsApp / notificación)."""
-    titulo, mes_txt, k, suben, bajan, bonos, est, avisos = A["titulo"], A["mes_txt"], A["k"], A["suben"], A["bajan"], A["bonos"], A["est"], A["avisos"]
-    f0 = A["fondo"][0] if A["fondo"] else None
+    titulo, mes_txt, k, suben, bajan, avisos = A["titulo"], A["mes_txt"], A["k"], A["suben"], A["bajan"], A["avisos"]
 
     def linea(x):
         return f"{x['k']} {usd(x['dv'])} ({fp(x['p'])})"
@@ -327,9 +311,7 @@ def texto_resumen(A):
          f"Ventas mes: {usd(k['MTD']['v'])} ({fp(pct(k['MTD']['v'], k['MTD']['pv']))}) · año {usd(k['YTD']['v'])} ({fp(pct(k['YTD']['v'], k['YTD']['pv']))})",
          "▲ Crecen: " + ("; ".join(linea(x) for x in suben) or "ninguno"),
          "▼ Caen: " + ("; ".join(linea(x) for x in bajan) or "ninguno"),
-         (f"Bono {MES[bonos[0]['periodo'] % 100 - 1]}: {mxn(bonos[0]['total'])} MXN · estimado {MES[est.get('periodo', 0) % 100 - 1]}: {mxn(est.get('total', 0))}" if bonos else ""),
-         (f"Fondo NL: {mxn(f0['saldo'])} MXN" if f0 else ""),
-         (f"⚠️ Avisos: {len(avisos)} (ver PDF)" if avisos else "Sin avisos de validación"),
+         (f"⚠️ Avisos de validación: {len(avisos)}" if avisos else "Sin avisos de validación"),
          DASH]
     return "\n".join(x for x in t if x)
 
@@ -368,9 +350,6 @@ def main():
     else:
         with open(os.path.join(ROOT, "data", "latest.json")) as f:
             d = json.load(f)
-        pv = os.path.join(ROOT, "out", "privado.json")  # bonos y fondo en claro (solo local)
-        if os.path.exists(pv):
-            d.update(json.load(open(pv)))
         A = calcular(d)
     for opcion, llave in (("--linea", "linea_redes"), ("--linea-mes", "linea_mes")):
         if opcion in a:  # solo la línea de las tres redes (año a la fecha, o el mes del corte), sin Playwright

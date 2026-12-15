@@ -12,7 +12,7 @@ Sirve para dos cosas:
   2. De ahí sale `pantalla.json` (totales por red) para el cuadre contra el dashboard de Compras.
 
 Uso:  foto.py <url de la página> <salida.json> [--cortes N] [--captura carpeta]
-Bonos y Fondo no entran: van cifrados con el PIN de Alejandro y aquí no se abren.
+Bonos y fondo NL no entran: son privados de Alejandro y ya no están en la página.
 """
 import json
 import re

@@ -12,6 +12,9 @@ Uso:
 
 --solo-historial: para un corte viejo que faltaba. Lo deja en data/historial/ y en el índice,
 sin pisar data/latest.json ni out/privado.json, que son del corte vigente.
+
+Bonos y fondo NL son privados de Alejandro: no entran al corte público (data/, lo que publica GitHub Pages).
+Van solo a out/privado.json (no se sube), de donde scripts/mis_bonos.py arma su reporte privado.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +57,27 @@ def revisar_solo_historial(root, fecha):
     vigente = json.load(open(dst, encoding="utf-8")).get("fecha_corte") or ""
     if fecha >= vigente:
         raise SystemExit(f"--solo-historial: el corte {fecha} no es anterior al vigente ({vigente}). Ármalo sin --solo-historial.")
+
+
+PRIVADOS = ("bonos", "bono_estimado", "fondo", "fondo_reembolsos", "fondo_cancelaciones")
+
+
+def separar_privado(out):
+    """Saca del corte público los bonos y el fondo NL (y los avisos del fondo). Devuelve lo privado."""
+    priv = {k: out.pop(k) for k in PRIVADOS if k in out}
+    errores = out.get("errores", [])
+    priv["avisos"] = [x for x in errores if x.startswith("fondo ")]
+    out["errores"] = [x for x in errores if not x.startswith("fondo ")]
+    return priv
+
+
+def guardar_privado(priv, root):
+    """Escribe lo privado en out/privado.json (out/ está en .gitignore: nunca se publica)."""
+    os.makedirs(os.path.join(root, "out"), exist_ok=True)
+    ruta = os.path.join(root, "out", "privado.json")
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(priv, f, ensure_ascii=False, separators=(",", ":"))
+    return ruta
 
 
 def guardar(out, root, fecha, tipo, solo_historial=False):
@@ -202,16 +226,11 @@ def main():
             if "Reemb" not in (x.get("Description") or ""):
                 canc[x["Period"]] = R2(canc.get(x["Period"], 0) + x["Amount"])
         out["fondo_cancelaciones"] = canc
-    # Bonos y fondo son privados: van cifrados (se abren con PIN en el dashboard).
-    # Copia en claro solo en out/ (no se sube) para pdf_reporte.py y parse_bonos.py.
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import cripto
-    PRIV = ("bonos", "bono_estimado", "fondo", "fondo_reembolsos", "fondo_cancelaciones")
-    priv = {k: out.pop(k) for k in PRIV if k in out}
-    if not a.solo_historial:                        # out/privado.json es del corte vigente (lo usan pdf_reporte.py y parse_bonos.py)
-        os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
-        json.dump(priv, open(os.path.join(ROOT, "out", "privado.json"), "w"), ensure_ascii=False, separators=(",", ":"))
-    out["privado"] = cripto.cifrar(priv)
+    # Bonos y fondo NL son privados: salen del corte público y van solo a out/privado.json (no se sube),
+    # que leen mis_bonos.py y parse_bonos.py. out/privado.json es del corte vigente: --solo-historial no lo toca.
+    priv = separar_privado(out)
+    if not a.solo_historial:
+        guardar_privado(priv, ROOT)
     dst = guardar(out, ROOT, a.fecha, a.tipo, a.solo_historial)
     from collections import Counter
     print("Estados:", Counter(v["est"] for v in dist.values()), "| sin subterritorio:", [i for i, v in dist.items() if not v["s"]])

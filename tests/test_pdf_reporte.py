@@ -1,7 +1,8 @@
 """El PDF de la tarjeta de CHASEP interno (scripts/pdf_reporte.py): nombres de red, colores Mosaico F y semáforo.
 
 Se prueba el HTML que arma el guion (html_reporte) y sus funciones puras; convertirlo a PDF necesita Playwright
-y eso lo revisa quien genera el PDF. Los datos de aquí son de prueba (subterritorios inventados, sin bonos ni fondo).
+y eso lo revisa quien genera el PDF. Los datos de aquí son de prueba (subterritorios inventados).
+Este PDF va a los equipos: nunca lleva los bonos ni el fondo NL de Alejandro (eso es scripts/mis_bonos.py, privado).
 """
 import colorsys
 import contextlib
@@ -40,6 +41,11 @@ def corte(tipo='semanal'):
             'subterritorios': {'SUBE': {'nivel': 'BLUE'}, 'BAJA POCO': {'nivel': 'ROYAL'},
                                'BAJA MUCHO': {'nivel': 'PNL'}, 'NUEVO': {'nivel': 'BLUE'}},
             'errores': []}
+
+
+def sin_avisos(A):
+    """El corte de prueba no trae redes y calcular() avisa que no suman CHASEP Global; aquí se quitan esos avisos."""
+    return dict(A, avisos=[])
 
 
 def html_de_prueba():
@@ -168,10 +174,10 @@ class NombresDeRed(unittest.TestCase):
         self.assertNotIn('Total territorio 13588', doc)
         self.assertNotIn('territorio', total.lower())
 
-    def test_el_encabezado_de_las_dos_paginas_dice_que_red_es(self):
+    def test_el_encabezado_dice_que_red_es(self):
         doc = html_de_prueba()
         subtitulos = re.findall(r'<div class="mark">[^<]*<small>(.*?)</small>', doc)
-        self.assertEqual(len(subtitulos), 2)
+        self.assertEqual(len(subtitulos), 1)
         for s in subtitulos:
             self.assertEqual(s, 'CHASEP Global · territorio 13588 · Alejandro Sepúlveda')
         self.assertNotIn('Territorio 13588 ·', doc)
@@ -241,8 +247,8 @@ class CifrasYContrato(unittest.TestCase):
 
     def test_el_agregado_que_intercambia_la_tarea_conserva_sus_llaves(self):
         A = R.calcular(corte())
-        self.assertEqual(set(A), {'y', 'm', 'cierre', 'titulo', 'mes_txt', 'k', 'filas_sub', 'suben', 'bajan', 'bonos',
-                                  'est', 'fondo', 'avisos', 'fecha_corte', 'generado', 'redes', 'linea_redes', 'linea_mes'})
+        self.assertEqual(set(A), {'y', 'm', 'cierre', 'titulo', 'mes_txt', 'k', 'filas_sub', 'suben', 'bajan',
+                                  'avisos', 'fecha_corte', 'generado', 'redes', 'linea_redes', 'linea_mes'})
         self.assertEqual(R.html_reporte(json.loads(json.dumps(A))), R.html_reporte(A))   # ida y vuelta por --agg-out / --agg-in
 
     def test_agg_out_solo_calcula_y_agg_in_lo_lee(self):
@@ -258,10 +264,69 @@ class CifrasYContrato(unittest.TestCase):
                 sys.argv = argv
             self.assertEqual(json.loads(leer(salida)), json.loads(leer(entrada)))
 
-    def test_un_cierre_de_mes_tambien_arma_las_dos_paginas(self):
-        doc = R.html_reporte(R.calcular(corte('cierre')))
-        self.assertEqual(doc.count('<section class="pg">'), 2)
+    def test_un_cierre_de_mes_tambien_es_de_una_pagina(self):
+        doc = R.html_reporte(sin_avisos(R.calcular(corte('cierre'))))
+        self.assertEqual(doc.count('<section class="pg">'), 1)
         self.assertIn('Cierre de diciembre 2026', doc)
+
+
+# ---------- lo privado no sale a los equipos ----------
+def corte_con_privado(tipo='semanal'):
+    """Un corte como el de out/privado.json mezclado con el público (así lo leía antes el guion)."""
+    d = corte(tipo)
+    d.update(bonos=[{'periodo': 202611, 'overrides': 98765.43, 'ajuste': 0, 'total': 98765.43, 'total_usd': 5432.1, 'tc': 18.2},
+                    {'periodo': 202610, 'overrides': 87654.32, 'ajuste': 0, 'total': 87654.32, 'total_usd': 4800.5, 'tc': 18.3}],
+             bono_estimado=[{'periodo': 202612, 'total': 76543.21, 'total_usd': 4100.0}],
+             fondo=[{'periodo': 202611, 'cargos': 6543.21, 'pagos': -1234.5, 'saldo': 65432.1, 'saldo_usd': 3600.0}],
+             fondo_reembolsos=[{'fecha': '2026-11-20', 'periodo': 202611, 'monto': -1234.5, 'desc': 'Reemb Gtos PNL F.123'}])
+    return d
+
+
+CIFRAS_PRIVADAS = ('98,765', '87,654', '76,543', '6,543', '65,432', '1,234.5', '5,432', 'F.123')
+
+
+class SinBonosNiFondo(unittest.TestCase):
+    def test_el_pdf_del_equipo_es_de_una_pagina(self):
+        doc = R.html_reporte(R.calcular(corte_con_privado()))
+        self.assertEqual(doc.count('<section class="pg">'), 1)
+
+    def test_los_avisos_de_validacion_no_van_en_el_pdf_del_equipo(self):
+        d = corte()
+        d['errores'] = ['compras MTD: suma de prueba']
+        doc = R.html_reporte(R.calcular(d))
+        self.assertEqual(doc.count('<section class="pg">'), 1)
+        self.assertNotIn('compras MTD: suma de prueba', doc)
+        self.assertNotIn('Avisos de validación', doc)
+
+    def test_el_resumen_cuenta_los_avisos_sin_mandar_al_pdf(self):
+        d = corte()
+        d['errores'] = ['compras MTD: suma de prueba']
+        t = R.texto_resumen(R.calcular(d))
+        self.assertIn('⚠️ Avisos de validación:', t)
+        self.assertNotIn('ver PDF', t)
+
+    def test_el_html_no_trae_bonos_ni_fondo(self):
+        for tipo in ('semanal', 'cierre'):
+            t = texto(R.html_reporte(R.calcular(corte_con_privado(tipo))))
+            for palabra in ('Bono', 'bono', 'Fondo', 'fondo NL', 'Network Leader', 'MXN', 'Documento privado'):
+                self.assertNotIn(palabra, t, palabra)
+            for cifra in CIFRAS_PRIVADAS:
+                self.assertNotIn(cifra, t, cifra)
+
+    def test_el_resumen_del_grupo_no_trae_bonos_ni_fondo(self):
+        t = R.texto_resumen(R.calcular(corte_con_privado()))
+        for palabra in ('Bono', 'bono', 'Fondo', 'MXN'):
+            self.assertNotIn(palabra, t, palabra)
+        for cifra in CIFRAS_PRIVADAS:
+            self.assertNotIn(cifra, t, cifra)
+
+    def test_el_agregado_no_lleva_bonos_ni_fondo(self):
+        plano = json.dumps(R.calcular(corte_con_privado()), ensure_ascii=False)
+        for cifra in ('98765', '87654', '76543', '6543', '65432'):
+            self.assertNotIn(cifra, plano, cifra)
+
+    def test_el_guion_ya_no_lee_out_privado(self):
+        self.assertNotIn('privado.json', leer(os.path.join(RAIZ, 'scripts', 'pdf_reporte.py')))
 
 
 if __name__ == '__main__':

@@ -106,3 +106,34 @@ class Argumentos(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Privado(unittest.TestCase):
+    """Bonos y fondo NL salen del corte público: van solo a out/privado.json (no se sube), en claro, sin PIN."""
+
+    def corte(self):
+        return {"fecha_corte": "2026-12-14", "compras": {}, "errores": ["compras MTD: aviso público", "fondo 202611: saldo no cuadra"],
+                "bonos": [{"periodo": 202611, "total": 1.0}], "bono_estimado": [{"periodo": 202612, "total": 2.0}],
+                "fondo": [{"periodo": 202611, "saldo": 3.0}], "fondo_reembolsos": [], "fondo_cancelaciones": {}}
+
+    def test_lo_privado_sale_del_corte_publico(self):
+        out = self.corte()
+        priv = build_data.separar_privado(out)
+        for k in ("bonos", "bono_estimado", "fondo", "fondo_reembolsos", "fondo_cancelaciones"):
+            self.assertNotIn(k, out)
+            self.assertIn(k, priv)
+        self.assertNotIn("privado", out)
+        self.assertEqual(priv["bonos"], [{"periodo": 202611, "total": 1.0}])
+
+    def test_los_avisos_del_fondo_tambien_son_privados(self):
+        out = self.corte()
+        priv = build_data.separar_privado(out)
+        self.assertEqual(out["errores"], ["compras MTD: aviso público"])
+        self.assertEqual(priv["avisos"], ["fondo 202611: saldo no cuadra"])
+
+    def test_guardar_privado_escribe_en_out(self):
+        with tempfile.TemporaryDirectory() as root:
+            ruta = build_data.guardar_privado({"bonos": [{"periodo": 202611, "total": 1.0}]}, root)
+            self.assertEqual(ruta, os.path.join(root, "out", "privado.json"))
+            self.assertEqual(json.loads(leer(ruta))["bonos"][0]["total"], 1.0)
+            self.assertFalse(os.path.exists(os.path.join(root, "data")))

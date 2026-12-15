@@ -34,12 +34,19 @@ Dashboard: https://rp13588-eng.github.io/hycite-reportes/
 3. Mac (osascript): `mkdir -p ~/Downloads/Hycite/<fecha> && mv ~/Downloads/hycite_*.json ~/Downloads/bono_*.pdf ~/Downloads/Hycite/<fecha>/`
 4. Subir los 7 JSON al contenedor (device_stage_files) y correr:
    `python3 -I scripts/build_data.py --dir <carpeta> --fecha <AAAA-MM-DD> --tipo semanal|cierre`
-   y luego `python3 -I scripts/parse_bonos.py <carpeta>` (lee los PDF de bonos; valida que el detalle por distribuidor cuadre con el resumen).
-   El script valida que la suma de distribuidores cuadre con el total del territorio (tolerancia $1) y que el saldo del fondo cuadre mes a mes; los avisos salen en el dashboard.
-5. Commit + push a `main` (GitHub Pages publica solo).
-6. PDF para WhatsApp: `python3 -I scripts/pdf_reporte.py` → `out/Reporte_Hycite_CHASEP_<fecha>[_cierre].pdf` (carta, 2 páginas: compras/ventas/subterritorios y bonos/fondo) y `out/resumen.txt`. `out/` NO se sube al repo (bonos y fondo son privados).
+   y luego `python3 -I scripts/parse_bonos.py <carpeta>` (lee los PDF de bonos; valida que el detalle por distribuidor cuadre con el resumen;
+   deja `out/bonos_detalle.json`, privado).
+   El script valida que la suma de distribuidores cuadre con el total del territorio (tolerancia $1) y que el saldo del fondo cuadre mes a mes.
+   Los bonos y el fondo NL NO entran a `data/` (lo que publica GitHub Pages): van solo a `out/privado.json`, que no se sube.
+5. Commit + push a `main` (GitHub Pages publica solo). Solo `data/`: nunca `out/`.
+6. PDF del equipo: `python3 -I scripts/pdf_reporte.py` → `out/Reporte_Hycite_CHASEP_<fecha>[_cierre].pdf` (carta, 1 página: compras, ventas y subterritorios) y `out/resumen.txt`. Sin bonos ni fondo NL.
    `python3 -I scripts/pdf_reporte.py --linea` imprime solo la línea de las tres redes del corte para la tarjeta: compras del año a la fecha con premiums contra el año anterior ("CHASEP Global al 7 dic: $… (±x%) · CHASEP: … · MEJAB: …"; en un cierre, "CHASEP Global ene-nov: …"). `--linea-mes` imprime la del mes del corte (en un cierre, el mes cerrado contra el mismo mes del año anterior: "CHASEP Global nov: …"). No usan Playwright ni escriben nada. Si las redes no suman CHASEP Global terminan con ERROR.
-7. WhatsApp (siempre, semanal y cierre): dos mensajes de texto al grupo "Reporte crecimiento Hycite" (120363431292937289@g.us): (a) compras y ventas USD mes/año vs año anterior + subterritorios >10% abajo + link; (b) bonos (último y estimado) y saldo del fondo NL en MXN. Revisar antes que no se haya enviado ya ese corte.
+6 bis. Reporte privado de Alejandro: `python3 -I scripts/mis_bonos.py` → `out/Mis_Bonos_NL_<fecha>.html` (abre sin internet) y
+   `out/Mis_Bonos_NL_<fecha>.pdf`: bonos mensuales, estimado, acumulado del año, fondo NL, reembolsos del año, bonos por concepto
+   (si `parse_bonos.py` dejó `out/bonos_detalle.json`) y los avisos de validación del corte. Imprime un JSON con `html`, `pdf`,
+   `kpi` (una línea: "Bono <mes>: $… MXN · Fondo NL: $… MXN") y `pie` (resumen de bonos y fondo). `--kpi` imprime solo la línea;
+   `--sin-pdf` arma solo el HTML. Si falta `out/privado.json` se detiene sin escribir nada. Nunca se sube ni se manda a un grupo.
+7. WhatsApp (siempre, semanal y cierre): un mensaje de texto al grupo "Reporte crecimiento Hycite" (120363431292937289@g.us): compras y ventas USD mes/año vs año anterior + subterritorios >10% abajo + link. Los bonos y el fondo NL ya no van al grupo ni a ningún equipo. Revisar antes que no se haya enviado ya ese corte.
    Entrega del PDF: device_commit_files a `~/Downloads/Hycite/<carpeta del corte>/`, copiar con osascript a `~/.local/share/whatsapp-mcp/outbox/` y send_file al chat propio de Alejandro (12108151417@s.whatsapp.net) con el resumen como caption. Solo a Alejandro.
 
 ## Un corte viejo que faltó en el historial
@@ -52,12 +59,11 @@ Solo cuando Alejandro lo pida, y con los archivos que se bajaron ese día (carpe
 
 ## Dashboard
 - Descargar (botón arriba): el usuario escoge secciones de la pestaña actual → imagen para WhatsApp (1080 px, una por sección; en el celular abre compartir) o PDF carta. Respeta los filtros puestos.
-- Bonos y Fondo: "Comparativo de años" en año total (año completo y mismo tramo ene–mes) o mes por mes (últimos 4 años).
 
 ## Datos
 - Compras: mercancía (Merch), premiums (Prem) y misc, USD, actual y año anterior, propias del distribuidor. Dashboard: "Mercancía + premiums" (default) o "Solo mercancía".
 - Ventas: volumen USD.
-- Bonos y fondo: MXN (con USD al TC del portal).
+- Bonos y fondo (solo en el reporte privado): MXN (con USD al TC del portal).
 - Subterritorio: `data/organigrama.json`; distribuidores nuevos heredan el de su patrocinador (árbol del portal, `ParentEntityCode`).
 
 ## Estructura de la red (fuente oficial)
@@ -67,12 +73,12 @@ Solo cuando Alejandro lo pida, y con los archivos que se bajaron ese día (carpe
 - En el portal pero no en la hoja = baja (historial al subterritorio/compañía de su patrocinador). Si compró en el mes = aviso "falta en tu hoja".
 - Niveles del portal: TD = Director de Territorio, L1–L4 = Distribuidor por nivel de precio, JV = Junior. Niveles de la hoja: PNL, ROYAL, BLUE, N1–N4, DJ.
 
-## Bonos y fondo (privados, cifrados)
-- En el repo público van CIFRADOS: `latest.json` e historial llevan `privado` (bonos, bono_estimado, fondo, reembolsos, cancelaciones) y `data/bonos_detalle.json` es {periodo: bloque cifrado}. El dashboard pide un PIN numérico para abrirlos.
-- Esquema híbrido (`scripts/cripto.py`): `data/llave.json` trae la llave pública RSA (los cortes cifran sin PIN) y la privada cifrada con PBKDF2(PIN). Los cortes automáticos NO necesitan el PIN.
-- Copia en claro solo en `out/privado.json` (no se sube) para `pdf_reporte.py` y los mensajes de WhatsApp.
-- Cambiar PIN: `python3 -I scripts/cripto.py cambiar <PIN_ACTUAL> <PIN_NUEVO>` y commit de data/llave.json. Verificar: `python3 -I scripts/cripto.py probar <PIN>`.
-- Nunca escribir el PIN en el repo, en commits ni en mensajes al grupo.
+## Bonos y fondo NL (privados de Alejandro)
+- Nunca se publican ni se comparten con los equipos (pedido de Alejandro, 14-dic-2026). Desde ese día ya no van en el dashboard
+  público (ni cifrados con PIN), ni en el PDF del equipo, ni en el mensaje al grupo.
+- `build_data.py` los saca del corte y los deja solo en `out/privado.json` (no se sube); los avisos del fondo van ahí también.
+- `scripts/mis_bonos.py` arma con eso el reporte privado (ver paso 6 bis).
+- Lo publicado antes del 14-dic (cifrado con PIN) sigue en el historial de git; quedará tapado cuando el repo sea privado.
 - Estado de cuenta de bonos: POST /Reports/Overrides (sessionid del mes, currency=true, exportformat=pdf|excel). Resumen por concepto en MXN con IVA; detalle por distribuidor en USD con IVA (× tipo de cambio del mes).
 - Fondo NL: entra 1.75% de cada orden del territorio; salen reembolsos "Chasep Enterprise/Reemb Gtos PNL ... F.###" y cancelaciones de órdenes.
 
