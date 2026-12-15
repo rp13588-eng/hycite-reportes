@@ -15,7 +15,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-DASH = "https://rp13588-eng.github.io/hycite-reportes/"
+DASH = "https://hycite-reportes.chasep13588.workers.dev/"
 # Redes: CHASEP Global = todo el territorio 13588 (CHASEP + MEJAB) · CHASEP = todo menos MEJAB · MEJAB = MEJAB, Cyclico
 # y Jonphilip. Este PDF trae el total de todo, así que se llama CHASEP Global.
 RED = "CHASEP Global"

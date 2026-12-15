@@ -1074,7 +1074,7 @@ async function foto(partes,conHead,conPie,E){
   const x=$('exp');x.innerHTML='';
   if(conHead){const h=document.createElement('div');h.className='xh';h.innerHTML=`<div style="display:flex;gap:14px;align-items:center"><img src="${document.querySelector('.brand img').src}" alt="" style="width:46px;height:auto"><div><b>CHASEP 13588 · ${esc(E.titulo)}</b><span>${esc(E.sub)}</span></div></div><span>${E.mon}</span>`;x.appendChild(h)}
   x.appendChild(partes);
-  if(conPie){const f=document.createElement('div');f.className='xf';f.innerHTML=`<span>Reporte comercial · Royal Prestige · portal Hycite</span><span>rp13588-eng.github.io/hycite-reportes</span>`;x.appendChild(f)}
+  if(conPie){const f=document.createElement('div');f.className='xf';f.innerHTML=`<span>Reporte comercial · Royal Prestige · portal Hycite</span><span>hycite-reportes.chasep13588.workers.dev</span>`;x.appendChild(f)}
   x.style.left='0';x.style.zIndex='-1';
   try{return await html2canvas(x,{scale:2,backgroundColor:'#E9EDF3',windowWidth:1180,logging:false,useCORS:true})}finally{x.style.left='-99999px'}
 }
@@ -1149,7 +1149,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render(
 // ------------------------------------------------------------------ la vista en el link
 // Pestaña, corte, periodo, filtros, rankings, orden y semáforo viajan después del # del link (Core.esquemaVista).
 // Sin # la página abre en lo de siempre: último corte, Compras, mes del corte, CHASEP Global. Así la abre la tarea.
-const LINK_PUBLICO='https://rp13588-eng.github.io/hycite-reportes/';
+const LINK_PUBLICO='https://hycite-reportes.chasep13588.workers.dev/';
 const VISTA={lista:false};
 const L=Core.LEER,VB=Core.VISTA_BASE,esMes=v=>(/^\d{6}$/.test(v)?v:null);
 const ORD_DIST=['id','n','nv','cn','s','act','ant','p','dv'],ORD_SUB=['k','act','ant','p','dv','a','prom'],ORD_CIA=['nom','s','act','ant','p','a','prom'];
