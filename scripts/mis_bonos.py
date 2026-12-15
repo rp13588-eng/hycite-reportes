@@ -34,7 +34,8 @@ SCREEN = """
 @media screen{body{background:var(--bg)}.pg{width:auto;max-width:8.5in;height:auto;min-height:0;margin:0 auto 16px;overflow:visible}
 footer{position:static;margin-top:14px}}
 @media screen and (max-width:700px){.pg{padding:16px 12px}.money{grid-template-columns:1fr}.big{flex-wrap:wrap}
-.big div{min-width:45%}header{flex-wrap:wrap}.cut{text-align:left}table{font-size:11px}th,td{padding:4px 5px}}
+.big div{min-width:45%}.dos{grid-template-columns:1fr}header{flex-wrap:wrap}.cut{text-align:left}table{font-size:11px}th,td{padding:4px 5px}}
+.dos{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-top:12px}.dos>:only-child{grid-column:1/-1}
 .tabla{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .priv{display:inline-block;font:700 10px var(--font);letter-spacing:.06em;color:var(--band);background:var(--goodbg);border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:3px}
 """
@@ -50,6 +51,26 @@ def titulo_corte(d):
     if d.get("tipo_corte") == "cierre":
         return f"Cierre de {MES[m - 1]} {y}"
     return f"Corte al {int(f[8:])} de {MES[int(f[5:7]) - 1]} {f[:4]}"
+
+
+def por_anio(bonos, m):
+    """Bonos por año, del más nuevo al más viejo: el tramo ene–<m> (m = mes del último bono pagado) y el año completo.
+    Solo se compara contra el año anterior cuando los dos tienen todos sus meses; el año en curso no tiene año completo."""
+    por = {}
+    for x in bonos:
+        por.setdefault(x["periodo"] // 100, {})[x["periodo"] % 100] = x["total"]
+    filas = []
+    for y in sorted(por, reverse=True):
+        meses = por[y]
+        filas.append(dict(anio=y, desde=min(meses) if min(meses) > 1 else None,
+                          tramo=sum(v for k, v in meses.items() if k <= m),
+                          tramo_lleno=all(k in meses for k in range(1, m + 1)),
+                          total=sum(meses.values()) if len(meses) == 12 else None))
+    for i, a in enumerate(filas):
+        b = filas[i + 1] if i + 1 < len(filas) and filas[i + 1]["anio"] == a["anio"] - 1 else None
+        a["vs_tramo"] = R.pct(a["tramo"], b["tramo"]) if b and a["tramo_lleno"] and b["tramo_lleno"] else None
+        a["vs_total"] = R.pct(a["total"], b["total"]) if b and a["total"] is not None and b["total"] is not None else None
+    return filas
 
 
 def calcular(d, priv, detalle=None):
@@ -73,7 +94,7 @@ def calcular(d, priv, detalle=None):
                 generado=d.get("generado", ""), bonos=bonos, fondo=fondo, ultimo=u, previo=previo, estimado=est,
                 anio=y, mes_ultimo=m, acumulado=acum(y) if u else 0.0, acumulado_ant=acum(y - 1) if u else 0.0,
                 fondo0=f0, aportado=sum(x["cargos"] for x in fondo if f0 and x["periodo"] // 100 == fy),
-                reembolsos=reemb, conceptos=conceptos, mes_conceptos=mes_conceptos,
+                reembolsos=reemb, conceptos=conceptos, mes_conceptos=mes_conceptos, por_anio=por_anio(bonos, m) if u else [],
                 avisos=list(d.get("errores") or []) + list(priv.get("avisos") or []))
 
 
@@ -135,9 +156,22 @@ def html(M, fuentes=False):
                         for k, v in sorted((c.get("conceptos") or {}).items(), key=lambda kv: -kv[1]))
         tot = (f'<tr class="tot"><td>Total factura</td><td class="n">{R.mxn(c["total_factura"])}</td></tr>'
                if c.get("total_factura") is not None else "")
-        conc = (f'<div class="panel" style="margin-top:12px"><h2>Bonos por concepto<small>{E(mes_anio(M["mes_conceptos"]))} · '
+        conc = (f'<div class="panel"><h2>Bonos por concepto<small>{E(mes_anio(M["mes_conceptos"]))} · '
                 f'MXN con IVA, de tu estado de cuenta de bonos</small></h2><div class="tabla"><table><thead><tr><th>Concepto</th><th class="n">MXN</th>'
                 f'</tr></thead><tbody>{filas}{tot}</tbody></table></div></div>')
+    anios = ""
+    if M["por_anio"]:
+        def _p(v):
+            return f'<span class="vc {R.luz(v)}">{R.fp(v)}</span>' if v is not None else '<span class="mut">—</span>'
+        tr = "".join(
+            f'<tr><td>{a["anio"]}{" (desde " + MES[a["desde"] - 1][:3] + ")" if a["desde"] else ""}</td>'
+            f'<td class="n key"><b>{R.mxn(a["tramo"])}</b></td><td class="n">{_p(a["vs_tramo"])}</td>'
+            f'<td class="n">{R.mxn(a["total"]) if a["total"] is not None else ("<span class=mut>en curso</span>" if a["anio"] == M["anio"] else "<span class=mut>—</span>")}</td>'
+            f'<td class="n">{_p(a["vs_total"])}</td></tr>' for a in M["por_anio"])
+        mm = MES[M["mes_ultimo"] - 1][:3]
+        anios = (f'<div class="panel"><h2>Comparativo por año<small>se compara solo contra años con todos sus meses</small></h2><div class="tabla"><table><thead><tr><th>Año</th>'
+                 f'<th class="n">Ene–{mm}</th><th class="n">vs año ant.</th><th class="n">Año completo</th>'
+                 f'<th class="n">vs año ant.</th></tr></thead><tbody>{tr}</tbody></table></div></div>')
     big_b = (f'<div><span>Último pagado · {E(mes_anio(u["periodo"]))}</span><b>{R.mxn(u["total"])}</b></div>' if u else
              '<div><span>Último pagado</span><b>—</b></div>')
     big_b += (f'<div><span>Estimado · {E(MES[e["periodo"] % 100 - 1])}</span><b>{R.mxn(e["total"])}</b></div>' if e else "")
@@ -167,7 +201,7 @@ def html(M, fuentes=False):
 <div class="panel"><h2>Bonos mensuales</h2>
 <div class="big">{big_b}</div>{ctx_b}
 <div class="tabla"><table><thead><tr><th>Mes</th><th class="n">Total pagado</th><th class="n">vs año pasado</th><th class="n">Bonos</th><th class="n">Ajuste reserva</th><th class="n">USD</th></tr></thead><tbody>{bon_tr}</tbody></table></div>
-</div>{conc}
+</div>{f'<div class="dos">{anios}{conc}</div>' if anios or conc else ''}
 {pie}
 </section>
 <section class="pg">

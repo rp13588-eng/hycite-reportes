@@ -16,6 +16,7 @@ from unittest import mock
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(RAIZ, "scripts"))
 import mis_bonos as B  # noqa: E402
+import pdf_reporte as R  # noqa: E402
 
 
 def publico(tipo="semanal"):
@@ -82,6 +83,61 @@ class Calculo(unittest.TestCase):
         self.assertIsNone(m["fondo0"])
         self.assertIn("Sin bonos", B.linea_kpi(m))
         B.html(m)
+
+
+def bonos_varios_anios():
+    """Bonos de prueba: 2024 desde octubre (incompleto), 2025 completo y 2026 hasta noviembre."""
+    filas = []
+    for y, meses in ((2024, range(10, 13)), (2025, range(1, 13)), (2026, range(1, 12))):
+        for m in meses:
+            filas.append({"periodo": y * 100 + m, "overrides": 0.0, "ajuste": 0.0, "total": float((y - 2023) * 100 + m),
+                          "total_usd": 1.0})
+    return filas
+
+
+class PorAnio(unittest.TestCase):
+    def setUp(self):
+        priv = privado()
+        priv["bonos"] = bonos_varios_anios()
+        self.A = {a["anio"]: a for a in B.calcular(publico(), priv)["por_anio"]}
+
+    def test_suma_cada_anio_completo_y_el_mismo_tramo_ene_al_ultimo_mes_pagado(self):
+        a25 = self.A[2025]
+        self.assertEqual(a25["total"], sum(200.0 + m for m in range(1, 13)))
+        self.assertEqual(a25["tramo"], sum(200.0 + m for m in range(1, 12)))
+        self.assertEqual(self.A[2026]["tramo"], sum(300.0 + m for m in range(1, 12)))
+
+    def test_compara_contra_el_anio_anterior_solo_si_los_dos_tienen_todos_sus_meses(self):
+        self.assertAlmostEqual(self.A[2026]["vs_tramo"], R.pct(self.A[2026]["tramo"], self.A[2025]["tramo"]))
+        self.assertIsNone(self.A[2025]["vs_tramo"])      # 2024 empieza en octubre: no se compara
+        self.assertIsNone(self.A[2025]["vs_total"])
+        self.assertIsNone(self.A[2024]["vs_tramo"])
+
+    def test_el_anio_en_curso_no_tiene_anio_completo_y_el_primero_dice_desde_que_mes(self):
+        self.assertIsNone(self.A[2026]["total"])
+        self.assertEqual(self.A[2024]["desde"], 10)
+        self.assertIsNone(self.A[2025]["desde"])
+
+    def test_va_del_anio_mas_nuevo_al_mas_viejo(self):
+        priv = privado()
+        priv["bonos"] = bonos_varios_anios()
+        self.assertEqual([a["anio"] for a in B.calcular(publico(), priv)["por_anio"]], [2026, 2025, 2024])
+
+    def test_en_el_html_va_la_tabla_por_anio(self):
+        priv = privado()
+        priv["bonos"] = bonos_varios_anios()
+        t = texto(B.html(B.calcular(publico(), priv, detalle())))
+        self.assertIn("Comparativo por año", t)
+        self.assertIn("Ene–nov", t)
+        self.assertIn("2024 (desde oct)", t)
+        self.assertIn("en curso", t)
+        self.assertIn("Bonos por concepto", t)
+
+    def test_sin_bonos_no_hay_tabla_por_anio(self):
+        priv = privado()
+        priv["bonos"] = []
+        self.assertEqual(B.calcular(publico(), priv)["por_anio"], [])
+        self.assertNotIn("Comparativo por año", B.html(B.calcular(publico(), priv)))
 
 
 class Textos(unittest.TestCase):
