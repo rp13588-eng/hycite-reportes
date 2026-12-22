@@ -376,7 +376,7 @@ html.pdf-una-hoja #tbDist td:nth-child(2),html.pdf-una-hoja #tbDist td:nth-child
     <div class="campo ancho hidden" id="cMeses"><span class="lbl" id="lMeses">Meses que se suman</span><div class="meses" id="mesesPills" role="group" aria-labelledby="lMeses"></div></div>
     <div class="campo hidden" id="cDesde"><label for="fDesde">Desde</label><select class="f" id="fDesde"></select></div>
     <div class="campo hidden" id="cHasta"><label for="fHasta">Hasta</label><select class="f" id="fHasta"></select></div>
-    <div class="campo" id="cTipo"><label>Compras</label><div class="seg" id="segTipo" role="group" aria-label="Tipo de compra"><button data-v="M" aria-pressed="false">Solo mercancía</button><button data-v="MP" aria-pressed="true">Con premiums</button></div></div>
+    <div class="campo" id="cTipo"><label>Compras</label><div class="seg" id="segTipo" role="group" aria-label="Tipo de compra"><button data-v="T" aria-pressed="false">Total</button><button data-v="M" aria-pressed="false">Merch</button><button data-v="MP" aria-pressed="true">Merch + Prem</button></div></div>
     <div class="campo ms" data-dim="subs" data-label="Subterritorio" data-todos="Todos"></div>
     <div class="campo ms" id="cComp" data-dim="cias" data-label="Compañía" data-todos="Todas"></div>
     <div class="campo"><label for="fPrem">Red</label><select class="f" id="fPrem"><option value="">CHASEP Global</option><option value="CHASEP">CHASEP</option><option value="MEJAB">MEJAB</option></select></div>
@@ -794,7 +794,7 @@ function pintarVacio(que,titulo,msg,aviso){
 
 function renderCV(){
   const rep=st.tab,X=datosPeriodo(rep);
-  const que=rep==='compras'?(st.tipo==='M'?'Compras de mercancía':'Compras con premiums'):'Ventas';
+  const que=rep==='compras'?{M:'Compras de mercancía',T:'Compras totales (con misceláneos)'}[st.tipo]||'Compras con premiums':'Ventas';
   if(X.pide.length){pintarVacio(que,'Leyendo…','Leyendo del historial el corte del '+X.pide.map(Core.fechaCorta).join(' y del ')+'.',false);pedirCortes(X.pide);return}
   if(X.sinDatos){BASE_ACT='anio';pintarVacio(que,'Sin datos',X.aviso,true);renderChips();return listo()}
   $('vCV').classList.remove('hidden');
@@ -1040,6 +1040,8 @@ function renderCrec(){
 
 // ---- Descargas: el usuario escoge secciones de la pestaña actual → imagen para WhatsApp o PDF ----
 const TABN={compras:'Compras',ventas:'Ventas',red:'Mi red',crec:'Crecimiento de distribuidores'};
+// Las tres maneras de contar compras (21-dic-2026): Total como el portal, Merch y Merch + Prem (la de siempre).
+const TIPO_TXT={T:'Total (con misceláneos)',M:'Solo merch',MP:'Merch + Prem'};
 const cargarJS=u=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 function secciones(){
   const v={compras:'vCV',ventas:'vCV',red:'vRed',crec:'vCrec'}[st.tab];
@@ -1050,7 +1052,7 @@ function secciones(){
 function etiqueta(){
   const c=new Date(D.fecha_corte+'T12:00:00'),pc=String((D.compras.MTD||{}).periodo||''),corte=D.tipo_corte==='cierre'&&/^\d{6}$/.test(pc)?`Cierre de ${MESL[+pc.slice(4,6)-1]} ${pc.slice(0,4)}`:`Corte al ${c.getDate()} de ${MESL[c.getMonth()]} ${c.getFullYear()}`;
   let f=[];
-  if(st.tab==='compras'||st.tab==='ventas'){f.push(nombrePeriodo());if(st.tab==='compras')f.push(st.tipo==='M'?'Solo mercancía':'Con premiums');
+  if(st.tab==='compras'||st.tab==='ventas'){f.push(nombrePeriodo());if(st.tab==='compras')f.push(TIPO_TXT[st.tipo]||TIPO_TXT.MP);
     if(BASE_ACT==='anterior')f.push('contra el periodo anterior');
     f.push(...filtroPartes())}
   if(st.tab==='red'||st.tab==='crec')f.push(...[st.prem,resumenDim('subs',st.subs)].filter(Boolean));
@@ -1162,7 +1164,7 @@ const ESQ=Core.esquemaVista({
     orden:'act',dir:VB.dir,osub:'act.desc',ocia:'act.desc',arbol:'hoja',azul:VB.azul,rojo:VB.rojo},
   leer:{tab:L.uno(L.de('compras','ventas','red','crec')),corte:L.uno(v=>(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null)),
     per:L.uno(L.de('mes','semana','meses','rango','ytd')),mes:L.uno(esMes),meses:L.lista(esMes),desde:L.uno(esMes),hasta:L.uno(esMes),
-    contra:L.uno(L.de('anio','anterior')),concepto:L.uno(L.de('MP','M')),red:L.uno(L.de('CHASEP','MEJAB')),subs:L.lista(),cias:L.lista(),sucs:L.lista(),
+    contra:L.uno(L.de('anio','anterior')),concepto:L.uno(L.de('MP','M','T')),red:L.uno(L.de('CHASEP','MEJAB')),subs:L.lista(),cias:L.lista(),sucs:L.lista(),
     color:L.lista(v=>Core.COLORES_SEM.includes(v)),estado:L.uno(L.de('act','sin','nuevo','cae','crece')),buscar:L.uno(v=>String(v).trim().slice(0,80)),
     nivel:L.uno(L.de('ids','cias','subs','sucs','nivs')),n:L.uno(v=>(['5','10','20'].includes(v)?Number(v):null)),por:L.uno(L.de('usd','pct')),
     orden:L.uno(L.de(...ORD_DIST)),dir:L.uno(L.de('asc','desc')),osub:leerOrden(ORD_SUB),ocia:leerOrden(ORD_CIA),arbol:L.uno(L.de('hoja','portal')),

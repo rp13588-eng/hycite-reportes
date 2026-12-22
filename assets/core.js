@@ -166,11 +166,13 @@
     return { vigentes, activos, promedio: activos ? a / activos : 0 };
   }
 
-  // Concepto de compras: 'MP' (mercancía + premiums, como viene) o 'M' (solo mercancía: a = am, b = bm).
-  // Las filas que no traen la mercancía aparte (ventas, cortes viejos) quedan igual. No toca las originales.
+  // Concepto de compras: 'MP' (mercancía + premiums, como viene), 'M' (solo mercancía: a = am, b = bm) o 'T'
+  // (total con misceláneos, como el portal: a = at, b = bt). Las filas que no lo traen aparte (ventas, cortes viejos)
+  // quedan igual. No toca las originales.
   function conConcepto(filas, concepto) {
-    if (concepto !== 'M') return filas;
-    return filas.map(d => (d.am !== undefined && d.bm !== undefined ? { ...d, a: d.am, b: d.bm } : d));
+    const [ka, kb] = concepto === 'M' ? ['am', 'bm'] : concepto === 'T' ? ['at', 'bt'] : [null, null];
+    if (!ka) return filas;
+    return filas.map(d => (d[ka] !== undefined && d[kb] !== undefined ? { ...d, a: d[ka], b: d[kb] } : d));
   }
 
   // ---- Formato de números, igual en todos los dashboards
@@ -253,7 +255,8 @@
   // ================================================================== periodos desde el corte del portal
   // Fuente: hycite-reportes/data/latest.json y data/historial/<fecha>.json ("CHASEP interno").
   // Cada fila del portal es [id, M, P, X, pM, pP, pX]: mercancía, premiums y misceláneos del periodo, y lo mismo
-  // del año anterior. Igual que el corte oficial (tools/compras/build.py): a = M + P, am = M; X no se suma.
+  // del año anterior. Igual que el corte oficial (tools/compras/build.py): a = M + P, am = M; X no se suma en a.
+  // at = M + P + X (el "Total" del portal, 21-dic-2026) va aparte, para la opción Total de conConcepto.
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const RAIZ_CHASEP = '13588', RAIZ_MEJAB = '29365';
   const SIN_CLAS = 'SIN CLASIFICAR';
@@ -380,9 +383,12 @@
     for (const filas of listas) {
       for (const r of filas || []) {
         const id = String(r[0]);
-        const x = m.get(id) || { am: 0, ap: 0, bm: 0, bp: 0 };
+        const x = m.get(id) || { am: 0, ap: 0, ax: 0, bm: 0, bp: 0, bx: 0 };
         if (ventas) { x.am += s * (r[1] || 0); x.bm += s * (r[2] || 0); }
-        else { x.am += s * (r[1] || 0); x.ap += s * (r[2] || 0); x.bm += s * (r[4] || 0); x.bp += s * (r[5] || 0); }
+        else {
+          x.am += s * (r[1] || 0); x.ap += s * (r[2] || 0); x.ax += s * (r[3] || 0);
+          x.bm += s * (r[4] || 0); x.bp += s * (r[5] || 0); x.bx += s * (r[6] || 0);
+        }
         m.set(id, x);
       }
     }
@@ -409,11 +415,11 @@
       const c = clasificar(id, hoja, portal);
       const x = mapa.get(id);
       if (!x && (c.bj || c.st === SIN_CLAS)) continue;
-      const m = x || { am: 0, ap: 0, bm: 0, bp: 0 };
+      const m = x || { am: 0, ap: 0, ax: 0, bm: 0, bp: 0, bx: 0 };
       const a = r2(m.am + m.ap), b = r2(m.bm + m.bp);
       if (a === 0 && b === 0 && c.bj) continue;
       const fila = { id, nm: c.nm, st: c.st, co: c.co, pr: c.pr, ld: c.ld, bj: c.bj, a, b };
-      if (!ventas) { fila.am = r2(m.am); fila.bm = r2(m.bm); }
+      if (!ventas) { fila.am = r2(m.am); fila.bm = r2(m.bm); fila.at = r2(m.am + m.ap + (m.ax || 0)); fila.bt = r2(m.bm + m.bp + (m.bx || 0)); }
       fila.nv = c.est === 'nuevo' || ((baseAnual.get(id) || 0) === 0 && !c.bj);
       dist.push(fila);
     }
@@ -551,12 +557,14 @@
       P.delete(d.id);
       const x = { ...d, b: p ? p.a : 0 };
       if (d.bm !== undefined || conM) x.bm = p && p.am !== undefined ? p.am : 0;
+      if (d.bt !== undefined) x.bt = p && p.at !== undefined ? p.at : 0;
       return x;
     });
     for (const p of P.values()) {
       if (!conMov(p)) continue;
       const x = { ...p, a: 0, b: p.a, nv: false };
       if (conM) { x.am = 0; x.bm = p.am !== undefined ? p.am : 0; }
+      if (p.at !== undefined) { x.at = 0; x.bt = p.at; }
       dist.push(x);
     }
     dist.sort((x, y) => y.a - x.a);
@@ -626,7 +634,7 @@
     estado: uno(de('vigentes', 'con_actividad', 'sin_actividad', 'nuevo', 'baja')),
     buscar: uno(v => String(v).trim().slice(0, MAX_BUSCAR)),
     color: lista(v => COLORES_SEM.includes(v)),
-    concepto: uno(de('MP', 'M')),
+    concepto: uno(de('MP', 'M', 'T')),
     ver: uno(de('subs', 'cias', 'sucs', 'nivs', 'red')),
     grupo: uno(v => v === '1'),
     nivel: uno(de('ids', 'cias', 'subs', 'sucs', 'nivs')),
