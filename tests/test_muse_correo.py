@@ -1,0 +1,78 @@
+"""Modo correo (scripts/muse_correo.py): de los Excel de Muse a los hycite_*.json. Datos inventados, sin xlrd."""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import muse_correo as M  # noqa: E402
+
+
+def hoja(tipo, filas, rango="2026-12-01 - 2026-12-21"):
+    filas = dict(filas)
+    total = (round(sum(v[1] for v in filas.values()), 2), round(sum(v[2] for v in filas.values()), 2))
+    return {"rango": rango, "tipo": tipo, "filas": filas, "raiz": total, "total": total}
+
+
+def datos(con_total=True):
+    d = {}
+    for per in ("MTD", "YTD"):
+        d[f"compras_merch_{per}"] = hoja(per, {"13588": ("RAIZ", 100, 80), "20001": ("UNO", 50, 0)})
+        d[f"compras_merchprem_{per}"] = hoja(per, {"13588": ("RAIZ", 110, 90), "20001": ("UNO", 55, 0), "20002": ("NUEVO", 7, 0)})
+        if con_total:
+            d[f"compras_total_{per}"] = hoja(per, {"13588": ("RAIZ", 112, 91), "20001": ("UNO", 55, 0), "20002": ("NUEVO", 7, 0)})
+        d[f"ventas_territorio_{per}"] = hoja(per, {"13588": ("RAIZ", 300, 250), "20001": ("UNO", 20, 10)})
+    return d
+
+
+PREVIO = {"distribuidores": {"13588": {"p": "", "lv": "TD", "pn": "RAIZ"}, "20001": {"p": "13588", "lv": "DJ", "pn": "UNO"}},
+          "compras": {"MTD": {"periodo": "CURRENT", "filas": []}, "meses": {f"2026{m:02d}": [["20001", 1, 2, 0, 3, 4, 0]] for m in range(1, 12)}},
+          "ventas": {"MTD": {"periodo": "CURRENT", "filas": []}, "meses": {f"2026{m:02d}": [["20001", 5, 6]] for m in range(1, 12)}}}
+
+
+class Armar(unittest.TestCase):
+    def test_premiums_y_miscelaneos_por_diferencia_y_patrocinador_del_corte_anterior(self):
+        s, avisos = M.armar(datos(), PREVIO, ahora="X")
+        f = {x["EntityCode"]: x for x in s["hycite_compras_MTD.json"]["filas"]}
+        self.assertEqual((f["13588"]["MerchUSD"], f["13588"]["PremUSD"], f["13588"]["MiscUSD"]), (100, 10, 2))
+        self.assertEqual((f["13588"]["PMerchUSD"], f["13588"]["PPremUSD"], f["13588"]["PMiscUSD"]), (80, 10, 1))
+        self.assertEqual(f["20001"]["ParentEntityCode"], "13588")
+        self.assertEqual(f["20002"]["MerchUSD"], 0)  # no estaba en el de mercancía: todo es premium
+        self.assertEqual(f["13588"]["TMerchUSD"], 150)
+        self.assertEqual(f["13588"]["TPremUSD"], 22)
+        self.assertTrue(any("20002 NUEVO" in a for a in avisos))
+        self.assertEqual(s["hycite_compras_MTD.json"]["meta"]["periodo"], "CURRENT")
+
+    def test_sin_el_total_los_miscelaneos_van_en_cero_y_se_avisa(self):
+        s, avisos = M.armar(datos(con_total=False), PREVIO, ahora="X")
+        self.assertTrue(all(x["MiscUSD"] == 0 for x in s["hycite_compras_YTD.json"]["filas"]))
+        self.assertTrue(any("compras_total" in a for a in avisos))
+
+    def test_ventas_y_total_del_territorio(self):
+        s, _ = M.armar(datos(), PREVIO, ahora="X")
+        r = s["hycite_ventas_YTD.json"]["filas"][0]
+        self.assertEqual((r["EntityCode"], r["VolumeUSD"], r["TerrVolumeUSD"]), ("13588", 300, 320))
+
+    def test_meses_cerrados_del_corte_anterior_y_cierre(self):
+        s, avisos = M.armar(datos(), PREVIO, ahora="X")
+        self.assertEqual(sorted(s["hycite_compras_meses.json"]["meses"]), [f"2026{m:02d}" for m in range(1, 12)])
+        self.assertEqual(s["hycite_compras_meses.json"]["meses"]["202601"][0][-2:], ["13588", "UNO"])
+        self.assertFalse([a for a in avisos if "faltan meses" in a])
+        s, _ = M.armar(datos(), PREVIO, tipo="cierre", ahora="X")
+        self.assertIn("202612", s["hycite_compras_meses.json"]["meses"])
+        self.assertEqual(s["hycite_compras_MTD.json"]["meta"]["periodo"], "202612")
+
+    def test_avisa_si_faltan_meses(self):
+        previo = {**PREVIO, "compras": {"meses": {}}, "ventas": {"meses": {}}}
+        _, avisos = M.armar(datos(), previo, ahora="X")
+        self.assertTrue(any("compras: faltan meses cerrados 202601" in a for a in avisos))
+
+
+class Carpeta(unittest.TestCase):
+    def test_si_falta_un_archivo_se_detiene_y_dice_cuales(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(M.ErrorMuse) as e:
+                M.leer_carpeta(d)
+        self.assertIn("compras_merch_MTD.xls", str(e.exception))
+        self.assertNotIn("compras_total", str(e.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
