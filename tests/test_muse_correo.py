@@ -91,6 +91,51 @@ class Bonos(unittest.TestCase):
         self.assertEqual(s["hycite_bono_estimado.json"]["filas"][0]["TotalOverride"], 999.99)
 
 
+CUERPO_TABLAS = """COMPLEMENTO de la corrida semanal de hoy
+
+TABLA — Bonos mensuales 2026 (MXN, total pagado por mes):
+ene $1,000.50
+feb $2,000.00
+nov $11,111.11
+TOTAL ene–nov 2026: $14,111.61 MXN
+
+TABLA — Bono estimado, diciembre 2026 (MXN):
+Recruiter (Bono por Compras de Reclutas Directos): $100.25
+Leadership (Bono de Liderazgo): $899.74
+TOTAL: $999.99
+
+TABLA — Fondo junta Network Leader 2026 (MXN) · Periodo | Cargos | Pagos | Saldo final:
+202610 | $780.00 | -$10.00 | $1,560.00
+202611 | $500.00 | -$2,000.50 | $59.50
+Sumas del año: Cargos $1,280.00
+"""
+
+
+class BonosEnTablas(unittest.TestCase):
+    def test_lee_bonos_y_estimado_con_desglose_del_correo_complemento(self):
+        meses, est = M.bonos_del_cuerpo(CUERPO_TABLAS)
+        self.assertEqual(meses, {202601: 1000.5, 202602: 2000.0, 202611: 11111.11})
+        self.assertEqual(est, (202612, 999.99))
+        self.assertEqual(M.desglose_estimado(CUERPO_TABLAS), (100.25, 899.74))
+
+    def test_lee_el_fondo_nl_con_saldo_y_pagos_negativos(self):
+        self.assertEqual(M.fondo_del_cuerpo(CUERPO_TABLAS),
+                         [(202611, 500.0, -2000.5, 59.5), (202610, 780.0, -10.0, 1560.0)])
+
+    def test_los_dos_correos_juntos_usan_el_fondo_del_correo_y_no_el_anterior(self):
+        prev = {"fondo": [{"periodo": 202609, "cargos": 1, "pagos": 0, "saldo": 1, "saldo_usd": 0}]}
+        avisos = []
+        s = M.privados(CUERPO + "\n\n" + CUERPO_TABLAS, prev, avisos)
+        fo = s["hycite_fondo_nl.json"]["filas"]
+        self.assertEqual([x["Period"] for x in fo], [202611, 202610])
+        self.assertEqual(fo[0]["TotalPayouts"], -2000.5)
+        self.assertEqual(fo[0]["EndingBalance"], 59.5)
+        e = s["hycite_bono_estimado.json"]["filas"][0]
+        self.assertEqual((e["TotalOverride"], e["RecruiterBonus"], e["LeadershipBonus"]), (999.99, 100.25, 899.74))
+        self.assertTrue(any("Fondo NL: del correo" in a for a in avisos))
+        self.assertEqual(len(s["hycite_bonos.json"]["filas"]), 3)
+
+
 class Carpeta(unittest.TestCase):
     def test_si_falta_un_archivo_se_detiene_y_dice_cuales(self):
         import tempfile

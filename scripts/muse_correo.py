@@ -194,19 +194,58 @@ num = lambda t: R2(t.replace(",", ""))
 
 
 def bonos_del_cuerpo(texto):
-    """Del cuerpo del correo de Muse: ({AAAAMM: total MXN}, (AAAAMM, estimado MXN) | None)."""
-    texto = re.sub(r"\s+", " ", texto or "")
+    """Del cuerpo del correo de Muse: ({AAAAMM: total MXN}, (AAAAMM, estimado MXN) | None).
+    Entiende los dos formatos que ha usado Muse: en un renglón ("bonos_mensuales … MXN 2026: ene $… · feb $…") y en
+    tabla ("TABLA — Bonos mensuales 2026 …" con un mes por renglón; "Bono estimado, diciembre 2026" con su TOTAL)."""
+    crudo = texto or ""
+    plano = re.sub(r"\s+", " ", crudo)
     meses = {}
-    m = re.search(r"(?:bonos_mensuales|Monthly Overrides).*?MXN (\d{4}):(.*?)(?:\. [A-ZÁÉÍÓÚ]|$)", texto)
+    m = re.search(r"(?:bonos_mensuales|Monthly Overrides).*?MXN (\d{4}):(.*?)(?:\. [A-ZÁÉÍÓÚ]|$)", plano)
     if m:
         anio = int(m.group(1))
         for mes, monto in re.findall(r"\b(" + "|".join(MESES_CORTOS) + r")\b\s*" + DINERO, m.group(2), flags=re.I):
             meses[anio * 100 + MESES_CORTOS.index(mes.lower()) + 1] = num(monto)
+    for anio, bloque in _bloques(crudo, r"Bonos mensuales\D{0,20}(\d{4})"):
+        for mes, monto in re.findall(r"^\s*(" + "|".join(MESES_CORTOS) + r")\s+" + DINERO + r"\s*$", bloque, flags=re.I | re.M):
+            meses[int(anio) * 100 + MESES_CORTOS.index(mes.lower()) + 1] = num(monto)
     est = None
-    m = re.search(r"(?:bono_estimado|Estimated Monthly Overrides).*?\b(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})\s*:\s*" + DINERO, texto, flags=re.I)
+    m = re.search(r"(?:bono_estimado|Estimated Monthly Overrides).*?\b(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})\s*:\s*" + DINERO, plano, flags=re.I)
     if m:
         est = (int(m.group(2)) * 100 + MESES_LARGOS.index(m.group(1).lower()) + 1, num(m.group(3)))
+    for (mes, anio), bloque in _bloques(crudo, r"Bono estimado,?\s*(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})"):
+        t = re.search(r"^\s*TOTAL\s*:\s*" + DINERO, bloque, flags=re.I | re.M)
+        if t:
+            est = (int(anio) * 100 + MESES_LARGOS.index(mes.lower()) + 1, num(t.group(1)))
     return meses, est
+
+
+def _bloques(texto, titulo):
+    """Cada aparición de `titulo` (regex con grupos) y el texto que le sigue hasta el siguiente renglón en blanco."""
+    for m in re.finditer(titulo, texto, flags=re.I):
+        resto = texto[m.end():]
+        fin = re.search(r"\n\s*\n", resto)
+        g = m.groups()
+        yield (g[0] if len(g) == 1 else g), (resto[:fin.start()] if fin else resto)
+
+
+def desglose_estimado(texto):
+    """(Recruiter, Leadership) del bono estimado en tabla, o None si el correo no los trae."""
+    for _, bloque in _bloques(texto or "", r"Bono estimado,?\s*(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})"):
+        r = re.search(r"^\s*Recruiter\b.*?" + DINERO + r"\s*$", bloque, flags=re.I | re.M)
+        l = re.search(r"^\s*Leadership\b.*?" + DINERO + r"\s*$", bloque, flags=re.I | re.M)
+        if r and l:
+            return num(r.group(1)), num(l.group(1))
+    return None
+
+
+def fondo_del_cuerpo(texto):
+    """Renglones "AAAAMM | $cargos | -$pagos | $saldo" del fondo NL, del más nuevo al más viejo: [(periodo, cargos, pagos, saldo)]."""
+    dinero = r"(-?)\$\s?([\d,]+(?:\.\d{1,2})?)"
+    filas = {}
+    for m in re.finditer(r"^\s*(\d{6})\s*\|\s*" + dinero + r"\s*\|\s*" + dinero + r"\s*\|\s*" + dinero + r"\s*$", texto or "", flags=re.M):
+        v = [num(m.group(2 * i + 3)) * (-1 if m.group(2 * i + 2) else 1) for i in range(3)]
+        filas[int(m.group(1))] = tuple([int(m.group(1))] + [R2(x) for x in v])
+    return [filas[k] for k in sorted(filas, reverse=True)]
 
 
 def privados(cuerpo, privado_previo, avisos):
@@ -224,13 +263,20 @@ def privados(cuerpo, privado_previo, avisos):
                  for x in prev.get("bonos") or []]
         avisos.append("Bonos: el correo no trae los totales; " + ("van los del corte anterior" if bonos else "van vacíos"))
     if est:
-        estimado = [{"Period": est[0], "TotalOverride": est[1], "RecruiterBonus": 0, "LeadershipBonus": 0, "PriceLevelIncentive": 0}]
+        rec, lid = desglose_estimado(cuerpo) or (0, 0)
+        estimado = [{"Period": est[0], "TotalOverride": est[1], "RecruiterBonus": rec, "LeadershipBonus": lid, "PriceLevelIncentive": 0}]
     else:
         estimado = []
         avisos.append("Bono estimado: el correo no lo trae; va vacío")
-    fondo = [{"Period": x["periodo"], "TotalCharges": x.get("cargos", 0), "TotalPayouts": x.get("pagos", 0), "EndingBalance": x.get("saldo", 0),
-              "EndingBalanceJSON": json.dumps({"USD": x.get("saldo_usd", 0)})} for x in prev.get("fondo") or []]
-    avisos.append("Fondo NL: " + ("el del corte anterior (el correo no trae el saldo)" if fondo else "vacío (sin corte anterior)"))
+    del_correo = fondo_del_cuerpo(cuerpo)
+    if del_correo:
+        fondo = [{"Period": p, "TotalCharges": c, "TotalPayouts": pg, "EndingBalance": sd, "EndingBalanceJSON": None}
+                 for p, c, pg, sd in del_correo]
+        avisos.append(f"Fondo NL: del correo ({len(fondo)} periodos, en MXN, sin saldo en USD)")
+    else:
+        fondo = [{"Period": x["periodo"], "TotalCharges": x.get("cargos", 0), "TotalPayouts": x.get("pagos", 0), "EndingBalance": x.get("saldo", 0),
+                  "EndingBalanceJSON": json.dumps({"USD": x.get("saldo_usd", 0)})} for x in prev.get("fondo") or []]
+        avisos.append("Fondo NL: " + ("el del corte anterior (el correo no trae el saldo)" if fondo else "vacío (sin corte anterior)"))
     return {"hycite_bonos.json": {"filas": bonos}, "hycite_bono_estimado.json": {"filas": estimado}, "hycite_fondo_nl.json": {"filas": fondo}}
 
 
