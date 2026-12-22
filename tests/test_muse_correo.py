@@ -64,6 +64,33 @@ class Armar(unittest.TestCase):
         self.assertTrue(any("compras: faltan meses cerrados 202601" in a for a in avisos))
 
 
+CUERPO = """- bonos_mensuales.xls: no exporta. Cifras en pantalla, MXN 2026: ene $1,000.50 · feb $2,000.00 · nov $11,111.11. Diciembre 2026 aún no aparece.
+- bono_estimado.xls: tampoco exporta. Diciembre 2026: $999.99 MXN.
+- fondo_NL.xls: sin exportación."""
+
+
+class Bonos(unittest.TestCase):
+    def test_lee_los_totales_por_mes_y_el_estimado_del_cuerpo(self):
+        meses, est = M.bonos_del_cuerpo(CUERPO)
+        self.assertEqual(meses, {202601: 1000.5, 202602: 2000.0, 202611: 11111.11})
+        self.assertEqual(est, (202612, 999.99))
+
+    def test_sin_cuerpo_usa_los_bonos_y_el_fondo_del_corte_anterior(self):
+        prev = {"bonos": [{"periodo": 202610, "overrides": 5, "ajuste": 1, "total": 6, "total_usd": 0.3, "tc": 20}],
+                "fondo": [{"periodo": 202610, "cargos": 780, "pagos": 0, "saldo": 1560, "saldo_usd": 78}]}
+        avisos = []
+        s = M.privados("", prev, avisos)
+        self.assertEqual(s["hycite_bonos.json"]["filas"][0]["TotalPayout"], 6)
+        self.assertEqual(s["hycite_fondo_nl.json"]["filas"][0]["EndingBalance"], 1560)
+        self.assertEqual(s["hycite_bono_estimado.json"]["filas"], [])
+        self.assertTrue(any("corte anterior" in a for a in avisos))
+
+    def test_con_cuerpo_los_bonos_salen_del_correo_mas_reciente_primero(self):
+        s = M.privados(CUERPO, None, [])
+        self.assertEqual([x["Period"] for x in s["hycite_bonos.json"]["filas"]], [202611, 202602, 202601])
+        self.assertEqual(s["hycite_bono_estimado.json"]["filas"][0]["TotalOverride"], 999.99)
+
+
 class Carpeta(unittest.TestCase):
     def test_si_falta_un_archivo_se_detiene_y_dice_cuales(self):
         import tempfile

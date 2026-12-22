@@ -3,7 +3,8 @@
 ("CHASEP interno – <fecha> – semanal"), para que build_data.py saque el corte sin entrar al portal.
 
 Uso:
-  python3 -I scripts/muse_correo.py --xls <carpeta con los .xls> --previo data/latest.json --salida <carpeta> [--tipo semanal|cierre]
+  python3 -I scripts/muse_correo.py --xls <carpeta con los .xls> --previo data/latest.json --salida <carpeta> \
+      [--privado-previo out/privado.json] [--tipo semanal|cierre]
 
 Lee (hoja "MX" de cada archivo):
   compras_merch_{MTD,YTD}.xls       mercancía del distribuidor
@@ -16,7 +17,12 @@ Premiums = merchprem − merch; misceláneos = total − merchprem.
 
 El Excel no trae patrocinador ni nivel: salen del corte anterior (--previo). Un distribuidor que no estaba ahí va sin
 patrocinador y se avisa. Los meses cerrados del año (hycite_*_meses.json) también salen del corte anterior; en un
-cierre (--tipo cierre) el mes del Excel se suma como cerrado. Bonos y fondo NL no salen de aquí.
+cierre (--tipo cierre) el mes del Excel se suma como cerrado.
+
+Bonos (privados): el portal no los deja bajar en Excel y Muse escribe en el cuerpo del correo el total de cada mes y
+el bono estimado. La tarea guarda ese texto como cuerpo.txt junto a los .xls; de ahí salen hycite_bonos.json (solo el
+total del mes, sin desglose) y hycite_bono_estimado.json. El fondo NL sale del corte anterior (--privado-previo, el
+out/privado.json de la corrida pasada) porque el correo no trae su saldo. Lo que no se encuentre va vacío, con aviso.
 Si falta un archivo o un total no cuadra, se detiene sin escribir nada.
 """
 import argparse, json, os, re, sys
@@ -181,17 +187,70 @@ def meses_cerrados(datos, previo, tipo, salida, avisos):
     return res
 
 
+MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+DINERO = r"\$\s?(-?[\d,]+(?:\.\d{1,2})?)"
+num = lambda t: R2(t.replace(",", ""))
+
+
+def bonos_del_cuerpo(texto):
+    """Del cuerpo del correo de Muse: ({AAAAMM: total MXN}, (AAAAMM, estimado MXN) | None)."""
+    texto = re.sub(r"\s+", " ", texto or "")
+    meses = {}
+    m = re.search(r"(?:bonos_mensuales|Monthly Overrides).*?MXN (\d{4}):(.*?)(?:\. [A-ZÁÉÍÓÚ]|$)", texto)
+    if m:
+        anio = int(m.group(1))
+        for mes, monto in re.findall(r"\b(" + "|".join(MESES_CORTOS) + r")\b\s*" + DINERO, m.group(2), flags=re.I):
+            meses[anio * 100 + MESES_CORTOS.index(mes.lower()) + 1] = num(monto)
+    est = None
+    m = re.search(r"(?:bono_estimado|Estimated Monthly Overrides).*?\b(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})\s*:\s*" + DINERO, texto, flags=re.I)
+    if m:
+        est = (int(m.group(2)) * 100 + MESES_LARGOS.index(m.group(1).lower()) + 1, num(m.group(3)))
+    return meses, est
+
+
+def privados(cuerpo, privado_previo, avisos):
+    """hycite_bonos.json, hycite_bono_estimado.json y hycite_fondo_nl.json con el formato del portal."""
+    meses, est = bonos_del_cuerpo(cuerpo)
+    prev = privado_previo or {}
+    if meses:
+        bonos = [{"Period": p, "TotalOverrides": t, "TotalReserveAdjustment": 0, "TotalPayout": t, "TotalPayoutJSON": None,
+                  "ExchangeRate": None, "ProcessDate": "", "IsProcessing": False} for p, t in sorted(meses.items(), reverse=True)]
+        avisos.append(f"Bonos del correo: solo el total de {len(meses)} meses, sin desglose")
+    else:
+        bonos = [{"Period": x["periodo"], "TotalOverrides": x.get("overrides", 0), "TotalReserveAdjustment": x.get("ajuste", 0),
+                  "TotalPayout": x.get("total", 0), "TotalPayoutJSON": json.dumps({"USD": x.get("total_usd", 0)}),
+                  "ExchangeRate": x.get("tc"), "ProcessDate": x.get("fecha_proceso", ""), "IsProcessing": x.get("procesando", False)}
+                 for x in prev.get("bonos") or []]
+        avisos.append("Bonos: el correo no trae los totales; " + ("van los del corte anterior" if bonos else "van vacíos"))
+    if est:
+        estimado = [{"Period": est[0], "TotalOverride": est[1], "RecruiterBonus": 0, "LeadershipBonus": 0, "PriceLevelIncentive": 0}]
+    else:
+        estimado = []
+        avisos.append("Bono estimado: el correo no lo trae; va vacío")
+    fondo = [{"Period": x["periodo"], "TotalCharges": x.get("cargos", 0), "TotalPayouts": x.get("pagos", 0), "EndingBalance": x.get("saldo", 0),
+              "EndingBalanceJSON": json.dumps({"USD": x.get("saldo_usd", 0)})} for x in prev.get("fondo") or []]
+    avisos.append("Fondo NL: " + ("el del corte anterior (el correo no trae el saldo)" if fondo else "vacío (sin corte anterior)"))
+    return {"hycite_bonos.json": {"filas": bonos}, "hycite_bono_estimado.json": {"filas": estimado}, "hycite_fondo_nl.json": {"filas": fondo}}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--xls", required=True)
     ap.add_argument("--previo", required=True)
     ap.add_argument("--salida", required=True)
     ap.add_argument("--tipo", default="semanal", choices=["semanal", "cierre"])
+    ap.add_argument("--privado-previo", default=None, help="out/privado.json de la corrida anterior (fondo NL)")
     a = ap.parse_args(argv)
     try:
         datos = leer_carpeta(a.xls)
         previo = json.load(open(a.previo, encoding="utf-8"))
         salida, avisos = armar(datos, previo, a.tipo)
+        ruta_cuerpo = os.path.join(a.xls, "cuerpo.txt")
+        cuerpo = open(ruta_cuerpo, encoding="utf-8").read() if os.path.exists(ruta_cuerpo) else ""
+        pp = a.privado_previo
+        privado_previo = json.load(open(pp, encoding="utf-8")) if pp and os.path.exists(pp) else None
+        salida.update(privados(cuerpo, privado_previo, avisos))
     except ErrorMuse as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
