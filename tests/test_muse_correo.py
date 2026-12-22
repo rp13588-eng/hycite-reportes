@@ -136,6 +136,57 @@ class BonosEnTablas(unittest.TestCase):
         self.assertEqual(len(s["hycite_bonos.json"]["filas"]), 3)
 
 
+class InstalaXlrd(unittest.TestCase):
+    """Si falta xlrd (la tarea corre en un espacio aparte), la instala en su propia carpeta; sin internet, se detiene."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.carpeta = os.path.join(self.tmp.name, "py")
+        self.llamadas = []
+        self.antes = (M.CARPETA_XLRD, M.subprocess.run, sys.modules.get("xlrd"), list(sys.path))
+        M.CARPETA_XLRD = self.carpeta
+        sys.modules.pop("xlrd", None)
+
+    def tearDown(self):
+        M.CARPETA_XLRD, M.subprocess.run, xl, sys.path[:] = self.antes
+        sys.modules.pop("xlrd", None)
+        if xl is not None:
+            sys.modules["xlrd"] = xl
+        self.tmp.cleanup()
+
+    def _pip(self, deja_modulo):
+        def correr(cmd, **kw):
+            self.llamadas.append(cmd)
+            if deja_modulo:
+                os.makedirs(os.path.join(self.carpeta, "xlrd"), exist_ok=True)
+                with open(os.path.join(self.carpeta, "xlrd", "__init__.py"), "w") as f:
+                    f.write("FALSO = True\n")
+            return M.subprocess.CompletedProcess(cmd, 0 if deja_modulo else 1, "", "sin red")
+        return correr
+
+    def test_sin_xlrd_la_instala_en_su_carpeta_y_la_usa(self):
+        M.subprocess.run = self._pip(True)
+        xl = M.cargar_xlrd(_ya=lambda: None)
+        self.assertTrue(getattr(xl, "FALSO", False))
+        cmd = self.llamadas[0]
+        self.assertIn("--target", cmd)
+        self.assertIn(self.carpeta, cmd)
+        self.assertTrue(any(c.startswith("xlrd==") for c in cmd))
+
+    def test_si_no_se_puede_instalar_se_detiene_con_error_claro(self):
+        M.subprocess.run = self._pip(False)
+        with self.assertRaises(M.ErrorMuse) as e:
+            M.cargar_xlrd(_ya=lambda: None)
+        self.assertIn("xlrd", str(e.exception))
+        self.assertEqual(len(self.llamadas), 2)  # reintenta con --break-system-packages
+
+    def test_si_ya_esta_no_instala_nada(self):
+        M.subprocess.run = self._pip(True)
+        self.assertEqual(M.cargar_xlrd(_ya=lambda: "ya"), "ya")
+        self.assertEqual(self.llamadas, [])
+
+
 class Carpeta(unittest.TestCase):
     def test_si_falta_un_archivo_se_detiene_y_dice_cuales(self):
         import tempfile

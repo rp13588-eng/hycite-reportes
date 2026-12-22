@@ -25,7 +25,7 @@ total del mes, sin desglose) y hycite_bono_estimado.json. El fondo NL sale del c
 out/privado.json de la corrida pasada) porque el correo no trae su saldo. Lo que no se encuentre va vacío, con aviso.
 Si falta un archivo o un total no cuadra, se detiene sin escribir nada.
 """
-import argparse, json, os, re, sys
+import argparse, importlib, json, os, re, subprocess, sys
 from datetime import datetime, timezone
 
 R2 = lambda v: round(float(v or 0), 2)
@@ -37,12 +37,45 @@ class ErrorMuse(Exception):
     pass
 
 
+# xlrd lee los .xls de Muse. La tarea corre en un espacio aparte que puede no traerla: si falta, se instala una vez en
+# esta carpeta (fuera del repo) y se usa desde ahí. Con python3 -I no se ven los paquetes de --user, por eso --target.
+XLRD = "xlrd==2.0.1"
+CARPETA_XLRD = os.path.join(os.path.expanduser("~"), ".cache", "muse-correo", "py")
+
+
+def _importar_xlrd():
+    try:
+        return importlib.import_module("xlrd")
+    except ImportError:
+        return None
+
+
+def cargar_xlrd(_ya=_importar_xlrd):
+    xl = _ya()
+    if xl is not None:
+        return xl
+    if CARPETA_XLRD not in sys.path:
+        sys.path.insert(0, CARPETA_XLRD)
+    importlib.invalidate_caches()
+    xl = _importar_xlrd()
+    if xl is not None:
+        return xl
+    base = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--target", CARPETA_XLRD, XLRD]
+    error = ""
+    for extra in ([], ["--break-system-packages"]):
+        r = subprocess.run(base + extra, capture_output=True, text=True, timeout=180)
+        importlib.invalidate_caches()
+        xl = _importar_xlrd() if r.returncode == 0 else None
+        if xl is not None:
+            return xl
+        error = (r.stderr or r.stdout or "").strip().splitlines()[-1:] or [""]
+        error = error[0]
+    raise ErrorMuse(f"Falta xlrd para leer los .xls de Muse y no se pudo instalar ({error[:160]})")
+
+
 def leer_xls(ruta):
     """{ 'rango', 'tipo' (MTD|YTD), 'filas': {id: (nombre, actual, anterior)}, 'raiz': (terr. actual, terr. anterior), 'total': (a, b) }."""
-    try:
-        import xlrd
-    except ImportError:
-        raise ErrorMuse("Falta xlrd para leer los .xls de Muse: pip3 install --user xlrd")
+    xlrd = cargar_xlrd()
     libro = xlrd.open_workbook(ruta, logfile=open(os.devnull, "w"))
     if "MX" not in libro.sheet_names():
         raise ErrorMuse(f"{os.path.basename(ruta)}: no trae la hoja MX")
