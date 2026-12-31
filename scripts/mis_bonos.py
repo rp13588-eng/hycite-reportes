@@ -94,7 +94,8 @@ def calcular(d, priv, detalle=None):
                 generado=d.get("generado", ""), bonos=bonos, fondo=fondo, ultimo=u, previo=previo, estimado=est,
                 anio=y, mes_ultimo=m, acumulado=acum(y) if u else 0.0, acumulado_ant=acum(y - 1) if u else 0.0,
                 fondo0=f0, aportado=sum(x["cargos"] for x in fondo if f0 and x["periodo"] // 100 == fy),
-                reembolsos=reemb, conceptos=conceptos, mes_conceptos=mes_conceptos, por_anio=por_anio(bonos, m) if u else [],
+                reembolsos=reemb, todos_reembolsos=list(priv.get("fondo_reembolsos") or []),
+                cancelaciones=dict(priv.get("fondo_cancelaciones") or {}), conceptos=conceptos, mes_conceptos=mes_conceptos, por_anio=por_anio(bonos, m) if u else [],
                 avisos=list(d.get("errores") or []) + list(priv.get("avisos") or []))
 
 
@@ -153,7 +154,9 @@ def _datos_cuentas(M):
     d = {"bonos": [{"periodo": x["periodo"], "total": x["total"]} for x in M["bonos"]],
          "fondo": [{"periodo": x["periodo"], "cargos": x["cargos"], "pagos": x["pagos"], "saldo": x["saldo"]} for x in M["fondo"]],
          # mes que va a medias en un corte semanal (el fondo trae el mes del corte); en un cierre todos están completos
-         "en_curso": None if M["cierre"] else int(M["fecha_corte"][:7].replace("-", ""))}
+         "en_curso": None if M["cierre"] else int(M["fecha_corte"][:7].replace("-", "")),
+         # historia para la siguiente corrida desde el correo de Muse (muse_correo.historia_previa; 31-dic-2026)
+         "reembolsos": M.get("todos_reembolsos", []), "cancelaciones": M.get("cancelaciones", {})}
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 

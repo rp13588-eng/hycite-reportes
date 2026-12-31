@@ -153,6 +153,24 @@ class Cuentas(unittest.TestCase):
         self.assertEqual(set(datos["bonos"][0]), {"periodo", "total"})
         self.assertEqual(set(datos["fondo"][0]), {"periodo", "cargos", "pagos", "saldo"})
 
+    def test_guarda_los_reembolsos_y_cancelaciones_para_la_siguiente_corrida(self):
+        # La tarea corre en la nube sin out/: el HTML de la tarjeta es la historia que lee muse_correo.py (31-dic-2026).
+        pv = privado(); pv["fondo_cancelaciones"] = {"202609": -5.0}
+        pv["fondo_reembolsos"].append({"fecha": "2025-03-02", "periodo": 202503, "monto": -9.0, "desc": "Reemb viejo", "recibos": False})
+        doc = B.html(B.calcular(publico(), pv))
+        datos = json.loads(re.search(r'id="datos-cuentas">(.*?)</script>', doc, re.S).group(1))
+        self.assertEqual(datos["reembolsos"], pv["fondo_reembolsos"])
+        self.assertEqual(datos["cancelaciones"], {"202609": -5.0})
+        import muse_correo
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as t:
+            t.write(doc)
+        try:
+            h = muse_correo.historia_previa(t.name)
+        finally:
+            os.remove(t.name)
+        self.assertEqual(len(h["bonos"]), len(pv["bonos"]))
+        self.assertEqual(h["fondo_reembolsos"], pv["fondo_reembolsos"])
+
     def test_marca_el_mes_que_va_a_medias_solo_en_un_corte_semanal(self):
         dato = lambda tipo: json.loads(re.search(r'id="datos-cuentas">(.*?)</script>', B.html(M(tipo)), re.S).group(1))
         self.assertEqual(dato("semanal")["en_curso"], 202612)

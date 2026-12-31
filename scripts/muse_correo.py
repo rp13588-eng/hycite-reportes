@@ -25,7 +25,7 @@ total del mes, sin desglose) y hycite_bono_estimado.json. El fondo NL sale del c
 out/privado.json de la corrida pasada) porque el correo no trae su saldo. Lo que no se encuentre va vacío, con aviso.
 Si falta un archivo o un total no cuadra, se detiene sin escribir nada.
 """
-import argparse, importlib, json, os, re, subprocess, sys
+import argparse, html as html_mod, importlib, json, os, re, subprocess, sys
 from datetime import datetime, timezone
 
 R2 = lambda v: round(float(v or 0), 2)
@@ -238,9 +238,11 @@ def bonos_del_cuerpo(texto):
         anio = int(m.group(1))
         for mes, monto in re.findall(r"\b(" + "|".join(MESES_CORTOS) + r")\b\s*" + DINERO, m.group(2), flags=re.I):
             meses[anio * 100 + MESES_CORTOS.index(mes.lower()) + 1] = num(monto)
+    nombres = "|".join(MESES_LARGOS + MESES_CORTOS)   # los largos primero: "enero" antes que "ene"
     for anio, bloque in _bloques(crudo, r"Bonos mensuales\D{0,20}(\d{4})"):
-        for mes, monto in re.findall(r"^\s*(" + "|".join(MESES_CORTOS) + r")\s+" + DINERO + r"\s*$", bloque, flags=re.I | re.M):
-            meses[int(anio) * 100 + MESES_CORTOS.index(mes.lower()) + 1] = num(monto)
+        # "ene $1,000.50" o "Enero 2026: $1,000.50" (28-dic-2026), un mes por renglón
+        for mes, y, monto in re.findall(r"^\s*(" + nombres + r")(?:\s+(\d{4}))?\s*:?\s*" + DINERO + r"\s*$", bloque, flags=re.I | re.M):
+            meses[int(y or anio) * 100 + _num_mes(mes)] = num(monto)
     est = None
     m = re.search(r"(?:bono_estimado|Estimated Monthly Overrides).*?\b(" + "|".join(MESES_LARGOS) + r")\s+(\d{4})\s*:\s*" + DINERO, plano, flags=re.I)
     if m:
@@ -250,6 +252,11 @@ def bonos_del_cuerpo(texto):
         if t:
             est = (int(anio) * 100 + MESES_LARGOS.index(mes.lower()) + 1, num(t.group(1)))
     return meses, est
+
+
+def _num_mes(nombre):
+    n = nombre.lower()
+    return (MESES_LARGOS.index(n) if n in MESES_LARGOS else MESES_CORTOS.index(n)) + 1
 
 
 def _bloques(texto, titulo):
@@ -281,36 +288,82 @@ def fondo_del_cuerpo(texto):
     return [filas[k] for k in sorted(filas, reverse=True)]
 
 
+def historia_previa(ruta):
+    """La historia privada de la corrida anterior, con la forma de out/privado.json: bonos, fondo y reembolsos.
+    Acepta el out/privado.json o el Mis_Bonos_NL_<fecha>.html del reporte anterior (la tarea corre en la nube, sin out/:
+    el HTML de la tarjeta de la Mac es lo único que guarda la historia). Sin ruta o sin archivo: None."""
+    if not ruta or not os.path.exists(ruta):
+        return None
+    texto = open(ruta, encoding="utf-8").read()
+    if not ruta.lower().endswith((".html", ".htm")):
+        return json.loads(texto)
+    m = re.search(r'<script type="application/json" id="datos-cuentas">(.*?)</script>', texto, flags=re.S)
+    if not m:
+        raise ErrorMuse(f"{os.path.basename(ruta)} no trae los datos del reporte (datos-cuentas)")
+    d = json.loads(m.group(1).replace("<\\/", "</"))
+    reemb = d.get("reembolsos")
+    if reemb is None:   # reportes de antes del 31-dic-2026: la tabla "Reembolsos de <año>"
+        t = re.search(r"<h2>Reembolsos de \d{4}</h2>(.*?)</table>", texto, flags=re.S)
+        reemb = [{"fecha": f, "periodo": int(f[:4] + f[5:7]), "monto": num(mo), "desc": html_mod.unescape(de), "recibos": False}
+                 for f, mo, de in re.findall(r"<tr><td>(\d{4}-\d{2}-\d{2})</td><td[^>]*>\$([\d,.]+)</td><td>(.*?)</td></tr>",
+                                             t.group(1) if t else "")]
+    return {"bonos": d.get("bonos") or [], "fondo": d.get("fondo") or [], "fondo_reembolsos": reemb,
+            "fondo_cancelaciones": d.get("cancelaciones") or {}}
+
+
+def _fila_bono(x):
+    return {"Period": x["periodo"], "TotalOverrides": x.get("overrides", x.get("total", 0)), "TotalReserveAdjustment": x.get("ajuste", 0),
+            "TotalPayout": x.get("total", 0), "TotalPayoutJSON": json.dumps({"USD": x["total_usd"]}) if x.get("total_usd") else None,
+            "ExchangeRate": x.get("tc"), "ProcessDate": x.get("fecha_proceso", ""), "IsProcessing": x.get("procesando", False)}
+
+
+def _fila_fondo(x):
+    return {"Period": x["periodo"], "TotalCharges": x.get("cargos", 0), "TotalPayouts": x.get("pagos", 0), "EndingBalance": x.get("saldo", 0),
+            "EndingBalanceJSON": json.dumps({"USD": x["saldo_usd"]}) if x.get("saldo_usd") else None}
+
+
 def privados(cuerpo, privado_previo, avisos):
-    """hycite_bonos.json, hycite_bono_estimado.json y hycite_fondo_nl.json con el formato del portal."""
+    """hycite_bonos.json, hycite_bono_estimado.json, hycite_fondo_nl.json y hycite_fondo_movimientos.json con el formato
+    del portal. El correo solo trae el año en curso: lo de antes (años anteriores, reembolsos) sale de la historia previa
+    y lo del correo manda en los meses que trae. Sin historia, el reporte no tiene contra qué comparar y se avisa."""
     meses, est = bonos_del_cuerpo(cuerpo)
     prev = privado_previo or {}
+    bonos = {x["periodo"]: _fila_bono(x) for x in prev.get("bonos") or []}
+    for p, t in meses.items():
+        if p not in bonos or abs(bonos[p]["TotalPayout"] - t) > 0.005:
+            bonos[p] = {"Period": p, "TotalOverrides": t, "TotalReserveAdjustment": 0, "TotalPayout": t, "TotalPayoutJSON": None,
+                        "ExchangeRate": None, "ProcessDate": "", "IsProcessing": False}
+    bonos = [bonos[p] for p in sorted(bonos, reverse=True)]
     if meses:
-        bonos = [{"Period": p, "TotalOverrides": t, "TotalReserveAdjustment": 0, "TotalPayout": t, "TotalPayoutJSON": None,
-                  "ExchangeRate": None, "ProcessDate": "", "IsProcessing": False} for p, t in sorted(meses.items(), reverse=True)]
         avisos.append(f"Bonos del correo: solo el total de {len(meses)} meses, sin desglose")
+    elif not bonos:
+        avisos.append("Bonos: el correo no trae los totales; van vacíos")
     else:
-        bonos = [{"Period": x["periodo"], "TotalOverrides": x.get("overrides", 0), "TotalReserveAdjustment": x.get("ajuste", 0),
-                  "TotalPayout": x.get("total", 0), "TotalPayoutJSON": json.dumps({"USD": x.get("total_usd", 0)}),
-                  "ExchangeRate": x.get("tc"), "ProcessDate": x.get("fecha_proceso", ""), "IsProcessing": x.get("procesando", False)}
-                 for x in prev.get("bonos") or []]
-        avisos.append("Bonos: el correo no trae los totales; " + ("van los del corte anterior" if bonos else "van vacíos"))
+        avisos.append("Bonos: el correo no trae los totales; van los del corte anterior")
     if est:
         rec, lid = desglose_estimado(cuerpo) or (0, 0)
         estimado = [{"Period": est[0], "TotalOverride": est[1], "RecruiterBonus": rec, "LeadershipBonus": lid, "PriceLevelIncentive": 0}]
     else:
         estimado = []
         avisos.append("Bono estimado: el correo no lo trae; va vacío")
+    fondo = {x["periodo"]: _fila_fondo(x) for x in prev.get("fondo") or []}
     del_correo = fondo_del_cuerpo(cuerpo)
+    for p, c, pg, sd in del_correo:
+        fondo[p] = {"Period": p, "TotalCharges": c, "TotalPayouts": pg, "EndingBalance": sd, "EndingBalanceJSON": None}
+    fondo = [fondo[p] for p in sorted(fondo, reverse=True)]
     if del_correo:
-        fondo = [{"Period": p, "TotalCharges": c, "TotalPayouts": pg, "EndingBalance": sd, "EndingBalanceJSON": None}
-                 for p, c, pg, sd in del_correo]
-        avisos.append(f"Fondo NL: del correo ({len(fondo)} periodos, en MXN, sin saldo en USD)")
+        avisos.append(f"Fondo NL: del correo ({len(del_correo)} periodos, en MXN, sin saldo en USD)")
     else:
-        fondo = [{"Period": x["periodo"], "TotalCharges": x.get("cargos", 0), "TotalPayouts": x.get("pagos", 0), "EndingBalance": x.get("saldo", 0),
-                  "EndingBalanceJSON": json.dumps({"USD": x.get("saldo_usd", 0)})} for x in prev.get("fondo") or []]
         avisos.append("Fondo NL: " + ("el del corte anterior (el correo no trae el saldo)" if fondo else "vacío (sin corte anterior)"))
-    return {"hycite_bonos.json": {"filas": bonos}, "hycite_bono_estimado.json": {"filas": estimado}, "hycite_fondo_nl.json": {"filas": fondo}}
+    movs = [{"Period": x.get("periodo"), "VoucherDate": x.get("fecha", ""), "Amount": x.get("monto", 0),
+             "Description": x.get("desc", "") if "Reemb" in x.get("desc", "") else "Reemb " + x.get("desc", ""),
+             "HasReceipts": x.get("recibos", False)} for x in prev.get("fondo_reembolsos") or []]
+    movs += [{"Period": int(p), "VoucherDate": "", "Amount": v, "Description": "Cancelación", "HasReceipts": False}
+             for p, v in sorted((prev.get("fondo_cancelaciones") or {}).items())]
+    if not privado_previo:
+        avisos.append("Bonos y fondo NL sin historia (falta --privado-previo): el reporte no tendrá el año anterior ni los reembolsos")
+    return {"hycite_bonos.json": {"filas": bonos}, "hycite_bono_estimado.json": {"filas": estimado}, "hycite_fondo_nl.json": {"filas": fondo},
+            "hycite_fondo_movimientos.json": {"filas": movs}}
 
 
 def main(argv=None):
@@ -319,7 +372,7 @@ def main(argv=None):
     ap.add_argument("--previo", required=True)
     ap.add_argument("--salida", required=True)
     ap.add_argument("--tipo", default="semanal", choices=["semanal", "cierre"])
-    ap.add_argument("--privado-previo", default=None, help="out/privado.json de la corrida anterior (fondo NL)")
+    ap.add_argument("--privado-previo", default=None, help="historia privada: out/privado.json o el Mis_Bonos_NL_<fecha>.html del reporte anterior")
     a = ap.parse_args(argv)
     try:
         datos = leer_carpeta(a.xls)
@@ -327,8 +380,7 @@ def main(argv=None):
         salida, avisos = armar(datos, previo, a.tipo)
         ruta_cuerpo = os.path.join(a.xls, "cuerpo.txt")
         cuerpo = open(ruta_cuerpo, encoding="utf-8").read() if os.path.exists(ruta_cuerpo) else ""
-        pp = a.privado_previo
-        privado_previo = json.load(open(pp, encoding="utf-8")) if pp and os.path.exists(pp) else None
+        privado_previo = historia_previa(a.privado_previo)
         salida.update(privados(cuerpo, privado_previo, avisos))
     except ErrorMuse as e:
         print(f"ERROR: {e}", file=sys.stderr)

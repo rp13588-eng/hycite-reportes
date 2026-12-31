@@ -122,12 +122,12 @@ class BonosEnTablas(unittest.TestCase):
         self.assertEqual(M.fondo_del_cuerpo(CUERPO_TABLAS),
                          [(202611, 500.0, -2000.5, 59.5), (202610, 780.0, -10.0, 1560.0)])
 
-    def test_los_dos_correos_juntos_usan_el_fondo_del_correo_y_no_el_anterior(self):
+    def test_los_dos_correos_juntos_usan_el_fondo_del_correo_y_conservan_los_meses_de_antes(self):
         prev = {"fondo": [{"periodo": 202609, "cargos": 1, "pagos": 0, "saldo": 1, "saldo_usd": 0}]}
         avisos = []
         s = M.privados(CUERPO + "\n\n" + CUERPO_TABLAS, prev, avisos)
         fo = s["hycite_fondo_nl.json"]["filas"]
-        self.assertEqual([x["Period"] for x in fo], [202611, 202610])
+        self.assertEqual([x["Period"] for x in fo], [202611, 202610, 202609])   # 202609 solo venía del corte anterior
         self.assertEqual(fo[0]["TotalPayouts"], -2000.5)
         self.assertEqual(fo[0]["EndingBalance"], 59.5)
         e = s["hycite_bono_estimado.json"]["filas"][0]
@@ -199,3 +199,87 @@ class Carpeta(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CUERPO_LARGO = """BONOS MENSUALES 2026 (MXN, pago total, Monthly Overrides)
+Enero 2026: $1,000.50
+Febrero 2026: $2,000.00
+Noviembre 2026: $11,111.11
+Total ene–nov 2026: $14,111.61 MXN
+Diciembre 2026 aún no aparece en Monthly Overrides (último mes pagado: noviembre 2026).
+
+BONO ESTIMADO DICIEMBRE 2026 (MXN, Estimated Monthly Overrides)
+Recruiter (Compras de Reclutas Directos): $100.25
+Leadership (Bonos de Liderazgo): $899.74
+Price Level Incentive: $0.00
+Total: $999.99
+
+FONDO JUNTA NETWORK LEADER 2026 (MXN, periodo | cargos | pagos | saldo final)
+202611 | $500.00 | -$2,000.50 | $59.50
+202612 | $100.00 | $0.00 | $159.50
+"""
+
+PREV_HIST = {"bonos": [{"periodo": 202511, "overrides": 90, "ajuste": 0, "total": 900, "total_usd": 45, "tc": 20},
+                       {"periodo": 202601, "overrides": 1000.5, "ajuste": 0, "total": 1000.5, "total_usd": 50, "tc": 20}],
+             "fondo": [{"periodo": 202510, "cargos": 7, "pagos": 0, "saldo": 70, "saldo_usd": 3.5},
+                       {"periodo": 202611, "cargos": 1, "pagos": 0, "saldo": 1, "saldo_usd": 0}],
+             "fondo_reembolsos": [{"fecha": "2026-11-05", "periodo": 202611, "monto": -340, "desc": "Reemb Gtos F.002", "recibos": True}],
+             "fondo_cancelaciones": {"202609": -5}}
+
+
+class Historia(unittest.TestCase):
+    """28-dic-2026: el correo de Muse solo trae 2026 y el reporte perdió la comparación contra el año anterior."""
+
+    def test_lee_los_bonos_con_el_mes_completo_y_el_anio(self):
+        meses, est = M.bonos_del_cuerpo(CUERPO_LARGO)
+        self.assertEqual(meses, {202601: 1000.5, 202602: 2000.0, 202611: 11111.11})
+        self.assertEqual(est, (202612, 999.99))
+        self.assertEqual(M.desglose_estimado(CUERPO_LARGO), (100.25, 899.74))
+
+    def test_los_bonos_del_correo_se_suman_a_la_historia_y_no_la_borran(self):
+        s = M.privados(CUERPO_LARGO, PREV_HIST, [])
+        b = {x["Period"]: x for x in s["hycite_bonos.json"]["filas"]}
+        self.assertEqual(sorted(b), [202511, 202601, 202602, 202611])
+        self.assertEqual(b[202511]["TotalPayout"], 900)
+        self.assertEqual(b[202601]["ExchangeRate"], 20)          # mismo total: se queda la fila completa de antes
+        self.assertEqual(b[202611]["TotalPayout"], 11111.11)
+        self.assertEqual([x["Period"] for x in s["hycite_bonos.json"]["filas"]], sorted(b, reverse=True))
+
+    def test_el_fondo_del_correo_se_suma_a_la_historia_y_manda_en_sus_meses(self):
+        s = M.privados(CUERPO_LARGO, PREV_HIST, [])
+        f = {x["Period"]: x for x in s["hycite_fondo_nl.json"]["filas"]}
+        self.assertEqual(sorted(f), [202510, 202611, 202612])
+        self.assertEqual(f[202611]["EndingBalance"], 59.5)
+        self.assertEqual(f[202510]["EndingBalance"], 70)
+
+    def test_los_reembolsos_y_cancelaciones_de_antes_siguen(self):
+        s = M.privados(CUERPO_LARGO, PREV_HIST, [])
+        mv = s["hycite_fondo_movimientos.json"]["filas"]
+        re_ = [x for x in mv if "Reemb" in x["Description"]]
+        self.assertEqual((re_[0]["VoucherDate"], re_[0]["Amount"], re_[0]["Period"]), ("2026-11-05", -340, 202611))
+        self.assertEqual([(x["Period"], x["Amount"]) for x in mv if "Reemb" not in x["Description"]], [(202609, -5)])
+
+    def test_la_historia_sale_del_html_del_reporte_anterior(self):
+        import tempfile
+        datos = {"bonos": [{"periodo": 202511, "total": 900}, {"periodo": 202601, "total": 1000.5}],
+                 "fondo": [{"periodo": 202510, "cargos": 7, "pagos": 0, "saldo": 70}], "en_curso": 202612}
+        html = ('<h2>Reembolsos de 2026</h2><div class="tabla"><table><tbody>'
+                '<tr><td>2026-11-05</td><td class="n">$1,234.00</td><td>Oficina/Reemb Gtos F.001</td></tr></tbody></table></div>'
+                '<script type="application/json" id="datos-cuentas">' + M.json.dumps(datos).replace("</", "<\\/") + '</script>')
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as t:
+            t.write(html)
+        try:
+            h = M.historia_previa(t.name)
+        finally:
+            os.remove(t.name)
+        self.assertEqual([x["periodo"] for x in h["bonos"]], [202511, 202601])
+        self.assertEqual(h["fondo"][0]["saldo"], 70)
+        self.assertEqual(h["fondo_reembolsos"][0], {"fecha": "2026-11-05", "periodo": 202611, "monto": 1234.0,
+                                                    "desc": "Oficina/Reemb Gtos F.001", "recibos": False})
+        s = M.privados(CUERPO_LARGO, h, [])
+        self.assertIn(202511, [x["Period"] for x in s["hycite_bonos.json"]["filas"]])
+
+    def test_sin_historia_avisa_que_no_hay_anio_anterior(self):
+        avisos = []
+        M.privados(CUERPO_LARGO, None, avisos)
+        self.assertTrue(any("sin historia" in a for a in avisos))
