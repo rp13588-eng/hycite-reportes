@@ -283,3 +283,48 @@ class Historia(unittest.TestCase):
         avisos = []
         M.privados(CUERPO_LARGO, None, avisos)
         self.assertTrue(any("sin historia" in a for a in avisos))
+
+
+class HistoriaDeLaMac(unittest.TestCase):
+    """La tarea corre en la nube: en la Mac, --historia <carpeta de salida> imprime la historia del último reporte."""
+
+    def test_imprime_la_historia_del_reporte_mas_nuevo(self):
+        import tempfile, contextlib, io
+        with tempfile.TemporaryDirectory() as d:
+            for fecha, p in (("2026-12-21", 202510), ("2026-12-28", 202511)):
+                os.makedirs(os.path.join(d, f"bonos-{fecha}"))
+                datos = {"bonos": [{"periodo": p, "total": 1}], "fondo": [], "reembolsos": [], "cancelaciones": {}}
+                with open(os.path.join(d, f"bonos-{fecha}", f"Mis_Bonos_NL_{fecha}.html"), "w", encoding="utf-8") as f:
+                    f.write('<script type="application/json" id="datos-cuentas">' + M.json.dumps(datos) + "</script>")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = M.main(["--historia", d])
+        self.assertEqual(rc, 0)
+        h = M.json.loads(out.getvalue())
+        # junta todos los reportes: si el más nuevo salió sin un año (28-dic-2026), los de antes lo completan
+        self.assertEqual([x["periodo"] for x in h["bonos"]], [202510, 202511])
+        self.assertEqual(h["origen"], "Mis_Bonos_NL_2026-12-21.html … Mis_Bonos_NL_2026-12-28.html (2)")
+
+    def test_en_un_mismo_mes_manda_el_reporte_mas_nuevo_y_los_reembolsos_no_se_repiten(self):
+        import tempfile
+        r = {"fecha": "2026-11-05", "periodo": 202611, "monto": 5.0, "desc": "Reemb A", "recibos": False}
+        with tempfile.TemporaryDirectory() as d:
+            for fecha, total, saldo in (("2026-12-21", 1, 10), ("2026-12-28", 2, 20)):
+                os.makedirs(os.path.join(d, f"bonos-{fecha}"))
+                datos = {"bonos": [{"periodo": 202611, "total": total}], "fondo": [{"periodo": 202612, "cargos": 1, "pagos": 0, "saldo": saldo}],
+                         "reembolsos": [r], "cancelaciones": {}}
+                with open(os.path.join(d, f"bonos-{fecha}", f"Mis_Bonos_NL_{fecha}.html"), "w", encoding="utf-8") as f:
+                    f.write('<script type="application/json" id="datos-cuentas">' + M.json.dumps(datos) + "</script>")
+            h = M.historia_de_carpeta(d)
+        self.assertEqual(h["bonos"], [{"periodo": 202611, "total": 2}])
+        self.assertEqual(h["fondo"][0]["saldo"], 20)
+        self.assertEqual(h["fondo_reembolsos"], [r])
+
+    def test_sin_reportes_lo_dice_y_no_truena(self):
+        import tempfile, contextlib, io
+        with tempfile.TemporaryDirectory() as d:
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = M.main(["--historia", d])
+        self.assertEqual(rc, 2)
+        self.assertIn("no hay", err.getvalue())

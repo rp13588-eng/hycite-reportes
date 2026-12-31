@@ -4,7 +4,8 @@
 
 Uso:
   python3 -I scripts/muse_correo.py --xls <carpeta con los .xls> --previo data/latest.json --salida <carpeta> \
-      [--privado-previo out/privado.json] [--tipo semanal|cierre]
+      [--privado-previo out/privado.json | <historia>.json | Mis_Bonos_NL_<fecha>.html] [--tipo semanal|cierre]
+  python3 -I scripts/muse_correo.py --historia ~/Claude/Reportes/salida   # en la Mac: imprime la historia de Mis bonos
 
 Lee (hoja "MX" de cada archivo):
   compras_merch_{MTD,YTD}.xls       mercancía del distribuidor
@@ -366,7 +367,43 @@ def privados(cuerpo, privado_previo, avisos):
             "hycite_fondo_movimientos.json": {"filas": movs}}
 
 
+def historia_de_carpeta(carpeta):
+    """La historia de todos los Mis_Bonos_NL_<fecha>.html de <carpeta>/bonos-*/ (la carpeta de salida de la Mac), juntos:
+    en cada mes manda el reporte más nuevo y los de antes completan lo que le falte (el del 28-dic-2026 salió solo con
+    2026). Reembolsos sin repetir; cancelaciones del más nuevo que las traiga."""
+    import glob
+    rutas = sorted(glob.glob(os.path.join(os.path.expanduser(carpeta), "bonos-*", "Mis_Bonos_NL_*.html")),
+                   key=os.path.basename)
+    if not rutas:
+        raise ErrorMuse(f"no hay ningún Mis_Bonos_NL_*.html en {carpeta}/bonos-*/")
+    bonos, fondo, reemb, canc = {}, {}, {}, {}
+    for ruta in rutas:                      # del más viejo al más nuevo: el nuevo pisa
+        try:
+            h = historia_previa(ruta)
+        except (ErrorMuse, ValueError):
+            continue                         # un reporte viejo sin datos no detiene a los demás
+        bonos.update({x["periodo"]: x for x in h["bonos"]})
+        fondo.update({x["periodo"]: x for x in h["fondo"]})
+        reemb.update({(x["fecha"], x["monto"], x["desc"]): x for x in h["fondo_reembolsos"]})
+        canc = h["fondo_cancelaciones"] or canc
+    nombres = [os.path.basename(r) for r in rutas]
+    return {"bonos": [bonos[p] for p in sorted(bonos)], "fondo": [fondo[p] for p in sorted(fondo)],
+            "fondo_reembolsos": sorted(reemb.values(), key=lambda x: x["fecha"], reverse=True), "fondo_cancelaciones": canc,
+            "origen": nombres[0] if len(nombres) == 1 else f"{nombres[0]} … {nombres[-1]} ({len(nombres)})"}
+
+
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == ["--historia"]:
+        # En la Mac (Python 3.9, sin xlrd): imprime la historia para que la tarea de la nube la guarde y la pase en
+        # --privado-previo. Uso: python3 -I scripts/muse_correo.py --historia ~/Claude/Reportes/salida
+        try:
+            print(json.dumps(historia_de_carpeta(argv[1] if len(argv) > 1 else "~/Claude/Reportes/salida"), ensure_ascii=False))
+        except ErrorMuse as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 2
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument("--xls", required=True)
     ap.add_argument("--previo", required=True)
